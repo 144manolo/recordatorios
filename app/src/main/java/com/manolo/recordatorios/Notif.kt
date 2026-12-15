@@ -12,22 +12,33 @@ import java.time.LocalTime
 import java.util.Locale
 
 object Notif {
-    private const val CANAL = "recordatorios"
+    private const val CANAL_VIB = "avisos_vibracion"
+    private const val CANAL_SIN = "avisos_sin_vibracion"
     private const val FLAGS = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 
-    fun crearCanal(ctx: Context) {
+    /** Los canales no suenan: el sonido o la voz los pone la app, así cada recordatorio puede tener el suyo. */
+    fun crearCanales(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
-        val canal = NotificationChannel(CANAL, "Recordatorios", NotificationManager.IMPORTANCE_HIGH).apply {
+        nm.deleteNotificationChannel("recordatorios")
+        val vib = NotificationChannel(CANAL_VIB, "Avisos con vibración", NotificationManager.IMPORTANCE_HIGH).apply {
             description = "Avisos de tus recordatorios"
+            setSound(null, null)
             enableVibration(true)
+            vibrationPattern = longArrayOf(0, 400, 200, 400)
         }
-        nm.createNotificationChannel(canal)
+        val sin = NotificationChannel(CANAL_SIN, "Avisos sin vibración", NotificationManager.IMPORTANCE_HIGH).apply {
+            description = "Avisos de tus recordatorios"
+            setSound(null, null)
+            enableVibration(false)
+        }
+        nm.createNotificationChannels(listOf(vib, sin))
     }
 
     fun mostrar(ctx: Context, r: Recordatorio, fecha: String, hora: String) {
-        crearCanal(ctx)
+        crearCanales(ctx)
         val clave = clave(r.id, fecha, hora)
         val nid = clave.hashCode()
+        val canal = if (Repo.ajustes.vibracion) CANAL_VIB else CANAL_SIN
 
         val abrir = PendingIntent.getActivity(
             ctx, nid,
@@ -53,19 +64,25 @@ object Notif {
             FLAGS
         )
 
-        val texto = listOf(hora, r.categoria, r.notas).filter { it.isNotBlank() }.joinToString(" · ")
-        val builder = NotificationCompat.Builder(ctx, CANAL)
+        val extras = mutableListOf(hora)
+        if (r.categoria.isNotBlank() && r.categoria != "Otra") extras.add(r.categoria)
+        if (r.adjuntos.isNotEmpty()) extras.add(if (r.adjuntos.size == 1) "1 adjunto" else "${r.adjuntos.size} adjuntos")
+        if (r.notas.isNotBlank()) extras.add(r.notas)
+        val texto = extras.joinToString(" · ")
+
+        val builder = NotificationCompat.Builder(ctx, canal)
             .setSmallIcon(R.drawable.ic_notif)
             .setContentTitle(r.titulo)
             .setContentText(texto)
             .setStyle(NotificationCompat.BigTextStyle().bigText(texto))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setColor(0xFF2F5BEA.toInt())
             .setContentIntent(abrir)
             .setAutoCancel(true)
         if (r.id > 0) {
             builder.addAction(0, "✔ Hecho", hecho)
-            builder.addAction(0, "Posponer 10 min", posponer)
+            builder.addAction(0, "Posponer ${Repo.ajustes.posponerMin} min", posponer)
         }
         try {
             NotificationManagerCompat.from(ctx).notify(nid, builder.build())
@@ -86,5 +103,6 @@ object Notif {
             LocalDate.now().toString(),
             String.format(Locale.US, "%02d:%02d", ahora.hour, ahora.minute)
         )
+        Sonido.reproducir(ctx, null)
     }
 }

@@ -12,25 +12,41 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
-enum class Tipo { FIJO, PUNTUAL }
+enum class Tipo { DIARIO, FIJO, PUNTUAL }
 
 data class Recordatorio(
     val id: Int,
     val titulo: String,
     val notas: String = "",
-    val categoria: String = "",
-    val tipo: Tipo = Tipo.FIJO,
+    val categoria: String = "Otra",
+    val tipo: Tipo = Tipo.DIARIO,
     val horas: List<String> = listOf("09:00"),
-    /** 1 = lunes ... 7 = domingo. Vacío = todos los días. */
+    /** 1 = lunes ... 7 = domingo (solo para los fijos). */
     val dias: Set<Int> = emptySet(),
     /** Fecha (aaaa-mm-dd) para los puntuales. */
     val fecha: String? = null,
     val activo: Boolean = true,
-    val creado: String = LocalDate.now().toString()
+    val creado: String = LocalDate.now().toString(),
+    val insistir: Boolean = false,
+    /** Ruta de la nota de voz grabada. */
+    val voz: String? = null,
+    /** Sonido del móvil elegido (uri). */
+    val sonido: String? = null,
+    /** Fotos y archivos adjuntos (uris). */
+    val adjuntos: List<String> = emptyList()
+)
+
+data class Ajustes(
+    val posponerMin: Int = 10,
+    val vibracion: Boolean = true,
+    val voces: Boolean = true,
+    val sonido: String? = null
 )
 
 data class Ocurrencia(val rec: Recordatorio, val fecha: LocalDate, val hora: String) {
     val clave: String get() = clave(rec.id, fecha.toString(), hora)
+    val momento: LocalDateTime
+        get() = LocalDateTime.of(fecha, runCatching { LocalTime.parse(hora) }.getOrDefault(LocalTime.MIDNIGHT))
 }
 
 fun clave(id: Int, fecha: String, hora: String) = "$id|$fecha|$hora"
@@ -41,6 +57,8 @@ object Repo {
     private const val ARCHIVO = "datos.json"
 
     var recordatorios: List<Recordatorio> = emptyList()
+        private set
+    var ajustes: Ajustes = Ajustes()
         private set
     private var hechos: MutableSet<String> = mutableSetOf()
     private var cargado = false
@@ -55,31 +73,75 @@ object Repo {
         val f = File(ctx.filesDir, ARCHIVO)
         if (!f.exists()) return
         try {
-            val o = JSONObject(f.readText())
-            val arr = o.optJSONArray("recordatorios") ?: JSONArray()
-            recordatorios = (0 until arr.length()).map { desdeJson(arr.getJSONObject(it)) }
-            val h = o.optJSONArray("hechos") ?: JSONArray()
-            hechos = (0 until h.length()).map { h.getString(it) }.toMutableSet()
+            leer(f.readText())
         } catch (e: Exception) {
             // Archivo dañado: se empieza de cero sin cerrar la app.
         }
     }
 
-    private fun escribir(ctx: Context) {
-        val limite = LocalDate.now().minusDays(400).toString()
-        hechos.removeAll { (it.split("|").getOrNull(1) ?: "9999") < limite }
+    private fun leer(texto: String) {
+        val o = JSONObject(texto)
+        val arr = o.optJSONArray("recordatorios") ?: JSONArray()
+        val lista = (0 until arr.length()).map { desdeJson(arr.getJSONObject(it)) }
+        val h = o.optJSONArray("hechos") ?: JSONArray()
+        val listaHechos = (0 until h.length()).map { h.getString(it) }.toMutableSet()
+        val a = o.optJSONObject("ajustes")
+        recordatorios = lista
+        hechos = listaHechos
+        ajustes = if (a == null) Ajustes() else Ajustes(
+            posponerMin = a.optInt("posponerMin", 10),
+            vibracion = a.optBoolean("vibracion", true),
+            voces = a.optBoolean("voces", true),
+            sonido = texto(a, "sonido")
+        )
+    }
+
+    private fun json(): String {
         val o = JSONObject()
         o.put("recordatorios", JSONArray().apply { recordatorios.forEach { put(aJson(it)) } })
         o.put("hechos", JSONArray().apply { hechos.forEach { put(it) } })
+        o.put("ajustes", JSONObject().apply {
+            put("posponerMin", ajustes.posponerMin)
+            put("vibracion", ajustes.vibracion)
+            put("voces", ajustes.voces)
+            put("sonido", ajustes.sonido ?: JSONObject.NULL)
+        })
+        return o.toString()
+    }
+
+    private fun escribir(ctx: Context) {
+        val limite = LocalDate.now().minusDays(400).toString()
+        hechos.removeAll { (it.split("|").getOrNull(1) ?: "9999") < limite }
         val tmp = File(ctx.filesDir, "$ARCHIVO.tmp")
-        tmp.writeText(o.toString())
+        tmp.writeText(json())
         tmp.renameTo(File(ctx.filesDir, ARCHIVO))
         version++
     }
 
+    fun exportar(): String = json()
+
+    fun importar(ctx: Context, texto: String): Boolean {
+        return try {
+            leer(texto)
+            escribir(ctx)
+            Alarmas.programarTodo(ctx)
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    fun guardarAjustes(ctx: Context, a: Ajustes) {
+        ajustes = a
+        escribir(ctx)
+    }
+
     fun guardar(ctx: Context, r: Recordatorio) {
         val nuevo = if (r.id == 0) r.copy(id = (recordatorios.maxOfOrNull { it.id } ?: 0) + 1) else r
-        recordatorios = if (recordatorios.any { it.id == nuevo.id })
+        val anterior = recordatorios.find { it.id == nuevo.id }
+        val vozVieja = anterior?.voz
+        if (vozVieja != null && vozVieja != nuevo.voz) File(vozVieja).delete()
+        recordatorios = if (anterior != null)
             recordatorios.map { if (it.id == nuevo.id) nuevo else it }
         else recordatorios + nuevo
         escribir(ctx)
@@ -87,6 +149,7 @@ object Repo {
     }
 
     fun borrar(ctx: Context, id: Int) {
+        recordatorios.find { it.id == id }?.voz?.let { File(it).delete() }
         recordatorios = recordatorios.filter { it.id != id }
         hechos.removeAll { it.startsWith("$id|") }
         Alarmas.cancelar(ctx, id)
@@ -99,6 +162,7 @@ object Repo {
         if (hecho) {
             hechos.add(clave)
             Notif.cancelar(ctx, clave)
+            clave.substringBefore("|").toIntOrNull()?.let { Alarmas.cancelarInsistir(ctx, it) }
         } else {
             hechos.remove(clave)
         }
@@ -106,7 +170,8 @@ object Repo {
     }
 
     fun tocaEnFecha(r: Recordatorio, d: LocalDate): Boolean = when (r.tipo) {
-        Tipo.FIJO -> r.dias.isEmpty() || d.dayOfWeek.value in r.dias
+        Tipo.DIARIO -> d.toString() >= r.creado
+        Tipo.FIJO -> d.toString() >= r.creado && (r.dias.isEmpty() || d.dayOfWeek.value in r.dias)
         Tipo.PUNTUAL -> r.fecha == d.toString()
     }
 
@@ -116,10 +181,42 @@ object Repo {
             .flatMap { r -> r.horas.map { Ocurrencia(r, d, it) } }
             .sortedBy { it.hora }
 
+    /** Próximos avisos sin hacer a partir de ahora. */
+    fun proximas(desde: LocalDateTime, cuantas: Int): List<Ocurrencia> {
+        val res = mutableListOf<Ocurrencia>()
+        for (i in 0..30) {
+            for (o in ocurrenciasDe(desde.toLocalDate().plusDays(i.toLong()))) {
+                if (o.momento.isAfter(desde) && !estaHecho(o.clave)) {
+                    res.add(o)
+                    if (res.size >= cuantas) return res
+                }
+            }
+        }
+        return res
+    }
+
     /** null = ese día no tocaba; true = todo hecho; false = falta algo. */
     fun estadoDia(r: Recordatorio, d: LocalDate): Boolean? {
-        if (d.toString() < r.creado || !tocaEnFecha(r, d)) return null
+        if (!tocaEnFecha(r, d)) return null
         return r.horas.all { estaHecho(clave(r.id, d.toString(), it)) }
+    }
+
+    /** Días seguidos con todo hecho. */
+    fun racha(hoy: LocalDate): Int {
+        if (recordatorios.isEmpty()) return 0
+        val inicio = runCatching { LocalDate.parse(recordatorios.minOf { it.creado }) }.getOrDefault(hoy)
+        var n = 0
+        val deHoy = ocurrenciasDe(hoy)
+        if (deHoy.isNotEmpty() && deHoy.all { estaHecho(it.clave) }) n++
+        var d = hoy.minusDays(1)
+        while (!d.isBefore(inicio) && n < 3650) {
+            val ocs = ocurrenciasDe(d)
+            if (ocs.isNotEmpty()) {
+                if (ocs.all { estaHecho(it.clave) }) n++ else break
+            }
+            d = d.minusDays(1)
+        }
+        return n
     }
 
     /** Próximo momento en que debe sonar este recordatorio. */
@@ -130,7 +227,7 @@ object Repo {
             val d = runCatching { LocalDate.parse(r.fecha) }.getOrNull() ?: return null
             return horas.map { LocalDateTime.of(d, it) }.firstOrNull { it.isAfter(desde) }
         }
-        for (dia in 0..7) {
+        for (dia in 0..8) {
             val d = desde.toLocalDate().plusDays(dia.toLong())
             if (!tocaEnFecha(r, d)) continue
             for (h in horas) {
@@ -141,19 +238,16 @@ object Repo {
         return null
     }
 
-    fun describir(r: Recordatorio): String {
-        val horas = r.horas.sorted().joinToString(", ")
-        return if (r.tipo == Tipo.FIJO) {
-            val dias = if (r.dias.isEmpty() || r.dias.size == 7) "Todos los días"
-            else r.dias.sorted().joinToString(" ") { NOMBRES_DIAS[it - 1] }
-            "Fijo · $dias · $horas"
-        } else {
-            val f = runCatching {
-                LocalDate.parse(r.fecha).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
-            }.getOrDefault("?")
-            "Puntual · $f · $horas"
-        }
+    fun describirDias(r: Recordatorio): String = when (r.tipo) {
+        Tipo.DIARIO -> "Todos los días"
+        Tipo.FIJO -> if (r.dias.isEmpty() || r.dias.size == 7) "Todos los días"
+        else r.dias.sorted().joinToString(" ") { NOMBRES_DIAS[it - 1] }
+        Tipo.PUNTUAL -> runCatching {
+            LocalDate.parse(r.fecha).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+        }.getOrDefault("?")
     }
+
+    fun describir(r: Recordatorio): String = describirDias(r) + " · " + r.horas.sorted().joinToString(", ")
 
     private fun aJson(r: Recordatorio) = JSONObject().apply {
         put("id", r.id)
@@ -166,22 +260,38 @@ object Repo {
         put("fecha", r.fecha ?: JSONObject.NULL)
         put("activo", r.activo)
         put("creado", r.creado)
+        put("insistir", r.insistir)
+        put("voz", r.voz ?: JSONObject.NULL)
+        put("sonido", r.sonido ?: JSONObject.NULL)
+        put("adjuntos", JSONArray().apply { r.adjuntos.forEach { put(it) } })
     }
+
+    private fun texto(o: JSONObject, campo: String): String? =
+        if (!o.has(campo) || o.isNull(campo)) null else o.optString(campo).ifBlank { null }
 
     private fun desdeJson(o: JSONObject): Recordatorio {
         val horas = o.optJSONArray("horas") ?: JSONArray()
         val dias = o.optJSONArray("dias") ?: JSONArray()
+        val adj = o.optJSONArray("adjuntos") ?: JSONArray()
+        val listaDias = (0 until dias.length()).map { dias.getInt(it) }.toSet()
+        var tipo = runCatching { Tipo.valueOf(o.optString("tipo")) }.getOrDefault(Tipo.DIARIO)
+        // Versión 1: un "fijo" sin días era en realidad diario.
+        if (tipo == Tipo.FIJO && (listaDias.isEmpty() || listaDias.size == 7)) tipo = Tipo.DIARIO
         return Recordatorio(
             id = o.getInt("id"),
             titulo = o.optString("titulo"),
             notas = o.optString("notas"),
-            categoria = o.optString("categoria"),
-            tipo = runCatching { Tipo.valueOf(o.optString("tipo")) }.getOrDefault(Tipo.FIJO),
+            categoria = o.optString("categoria").ifBlank { "Otra" },
+            tipo = tipo,
             horas = (0 until horas.length()).map { horas.getString(it) },
-            dias = (0 until dias.length()).map { dias.getInt(it) }.toSet(),
-            fecha = if (o.isNull("fecha")) null else o.optString("fecha"),
+            dias = listaDias,
+            fecha = texto(o, "fecha"),
             activo = o.optBoolean("activo", true),
-            creado = o.optString("creado", "2000-01-01")
+            creado = o.optString("creado", "2000-01-01"),
+            insistir = o.optBoolean("insistir", false),
+            voz = texto(o, "voz"),
+            sonido = texto(o, "sonido"),
+            adjuntos = (0 until adj.length()).map { adj.getString(it) }
         )
     }
 }

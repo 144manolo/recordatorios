@@ -3,6 +3,8 @@ package com.manolo.recordatorios
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import java.time.LocalDate
 
 /** Salta cuando llega la hora de un recordatorio. */
@@ -12,13 +14,32 @@ class AlarmaReceiver : BroadcastReceiver() {
         val id = intent.getIntExtra("id", -1)
         val fecha = intent.getStringExtra("fecha") ?: LocalDate.now().toString()
         val hora = intent.getStringExtra("hora") ?: ""
-        val r = Repo.recordatorios.find { it.id == id }
-        if (r != null && r.activo && !Repo.estaHecho(clave(id, fecha, hora))) {
-            Notif.mostrar(ctx, r, fecha, hora)
+        val pospuesto = intent.getBooleanExtra("pospuesto", false)
+        val repeticion = intent.getIntExtra("repeticion", 0)
+
+        if (!pospuesto) Alarmas.programarTodo(ctx)
+
+        val r = Repo.recordatorios.find { it.id == id } ?: return
+        if (!r.activo || Repo.estaHecho(clave(id, fecha, hora))) return
+
+        Notif.mostrar(ctx, r, fecha, hora)
+        if (r.insistir && repeticion < 6) {
+            Alarmas.posponer(ctx, id, fecha, hora, 10, repeticion + 1)
         }
-        if (!intent.getBooleanExtra("pospuesto", false)) {
-            Alarmas.programarTodo(ctx)
+
+        // Sonido o voz: se deja como mucho 9 segundos.
+        val pendiente = goAsync()
+        val manejador = Handler(Looper.getMainLooper())
+        var terminado = false
+        val fin: () -> Unit = {
+            if (!terminado) {
+                terminado = true
+                Sonido.parar()
+                pendiente.finish()
+            }
         }
+        manejador.postDelayed({ fin() }, 9000)
+        Sonido.reproducir(ctx, r) { manejador.post { fin() } }
     }
 }
 
@@ -33,15 +54,19 @@ class AccionReceiver : BroadcastReceiver() {
         Repo.cargar(ctx)
         val clave = intent.getStringExtra("clave") ?: return
         when (intent.action) {
-            HECHO -> Repo.marcar(ctx, clave, true)
+            HECHO -> {
+                Sonido.parar()
+                Repo.marcar(ctx, clave, true)
+            }
             POSPONER -> {
+                Sonido.parar()
                 Notif.cancelar(ctx, clave)
                 Alarmas.posponer(
                     ctx,
                     intent.getIntExtra("id", -1),
                     intent.getStringExtra("fecha") ?: LocalDate.now().toString(),
                     intent.getStringExtra("hora") ?: "",
-                    10
+                    Repo.ajustes.posponerMin
                 )
             }
         }
