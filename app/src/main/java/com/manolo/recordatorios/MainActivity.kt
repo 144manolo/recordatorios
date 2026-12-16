@@ -102,6 +102,7 @@ fun App() {
             Pantalla.CALENDARIO -> PantallaCalendario(ir, editar) { nuevo(Tipo.PUNTUAL) }
             Pantalla.AJUSTES -> PantallaAjustes(ir) { nuevo(Tipo.DIARIO) }
             Pantalla.LISTA -> PantallaLista(tipoLista, { pantalla = Pantalla.INICIO }, editar) { nuevo(tipoLista) }
+            Pantalla.AGUA -> PantallaAgua { pantalla = Pantalla.INICIO }
         }
     }
 }
@@ -137,6 +138,8 @@ fun PantallaInicio(
         else -> "¡Vamos allá!"
     }
     val siguiente = proximos.firstOrNull()
+    var verKefir by remember { mutableStateOf(false) }
+    if (verKefir) DialogoKefir { verKefir = false }
 
     Column(
         Modifier
@@ -198,6 +201,10 @@ fun PantallaInicio(
                     "Racha", if (racha == 1) "1 día seguido" else "$racha días seguidos",
                     Estilo(Color(0xFFDDF4E8), Col.verde, Color(0xFF146B45)), Ico.fuego, Modifier.weight(1f)
                 ) { ir(Pantalla.CALENDARIO) }
+            }
+            Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                MosaicoAgua(Modifier.weight(1f)) { ir(Pantalla.AGUA) }
+                MosaicoKefir(Modifier.weight(1f)) { verKefir = true }
             }
 
             Row(

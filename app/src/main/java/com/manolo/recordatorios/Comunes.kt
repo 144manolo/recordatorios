@@ -303,7 +303,7 @@ fun UltimosDias(r: Recordatorio) {
     }
 }
 
-enum class Pantalla { INICIO, HOY, CALENDARIO, AJUSTES, LISTA }
+enum class Pantalla { INICIO, HOY, CALENDARIO, AJUSTES, LISTA, AGUA }
 
 @Composable
 fun BarraNav(actual: Pantalla, ir: (Pantalla) -> Unit, nuevo: () -> Unit) {

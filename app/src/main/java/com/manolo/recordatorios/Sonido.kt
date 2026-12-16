@@ -13,24 +13,27 @@ import java.io.File
 object Sonido {
     private var player: MediaPlayer? = null
 
-    fun reproducir(ctx: Context, r: Recordatorio?, alTerminar: () -> Unit = {}) {
-        val voz = r?.voz?.takeIf { Repo.ajustes.voces && File(it).exists() }
-        if (voz != null) {
-            iniciar(false, alTerminar) { it.setDataSource(voz) }
+    /** Sonido de un aviso: la voz grabada si la hay; si no, el sonido elegido o el normal. */
+    fun reproducirAviso(ctx: Context, voz: String?, sonido: String?, alTerminar: () -> Unit) {
+        val uso = if (Repo.ajustes.alarma) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_NOTIFICATION
+        val v = voz?.takeIf { Repo.ajustes.voces && File(it).exists() }
+        if (v != null) {
+            iniciar(uso, AudioAttributes.CONTENT_TYPE_SPEECH, alTerminar) { it.setDataSource(v) }
             return
         }
-        val elegido = (r?.sonido ?: Repo.ajustes.sonido)?.let { runCatching { Uri.parse(it) }.getOrNull() }
+        val elegido = (sonido ?: Repo.ajustes.sonido)?.let { runCatching { Uri.parse(it) }.getOrNull() }
         val uri = elegido ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
         if (uri == null) {
             alTerminar()
             return
         }
-        iniciar(false, alTerminar) { it.setDataSource(ctx, uri) }
+        iniciar(uso, AudioAttributes.CONTENT_TYPE_SONIFICATION, alTerminar) { it.setDataSource(ctx, uri) }
     }
 
-    /** Para escuchar en la app (suena aunque el móvil esté en silencio de avisos). */
+    /** Para escuchar en la app. */
     fun escucharArchivo(ruta: String, alTerminar: () -> Unit = {}) =
-        iniciar(true, alTerminar) { it.setDataSource(ruta) }
+        iniciar(AudioAttributes.USAGE_MEDIA, AudioAttributes.CONTENT_TYPE_SPEECH, alTerminar) { it.setDataSource(ruta) }
 
     fun escucharUri(ctx: Context, uriTexto: String?, alTerminar: () -> Unit = {}) {
         val uri = uriTexto?.let { runCatching { Uri.parse(it) }.getOrNull() }
@@ -39,19 +42,17 @@ object Sonido {
             alTerminar()
             return
         }
-        iniciar(true, alTerminar) { it.setDataSource(ctx, uri) }
+        iniciar(AudioAttributes.USAGE_MEDIA, AudioAttributes.CONTENT_TYPE_SONIFICATION, alTerminar) { it.setDataSource(ctx, uri) }
     }
 
-    private fun iniciar(media: Boolean, alTerminar: () -> Unit, fuente: (MediaPlayer) -> Unit) {
+    private fun iniciar(uso: Int, contenido: Int, alTerminar: () -> Unit, fuente: (MediaPlayer) -> Unit) {
         parar()
         val mp = MediaPlayer()
         try {
             mp.setAudioAttributes(
                 AudioAttributes.Builder()
-                    .setUsage(if (media) AudioAttributes.USAGE_MEDIA else AudioAttributes.USAGE_NOTIFICATION)
-                    .setContentType(
-                        if (media) AudioAttributes.CONTENT_TYPE_SPEECH else AudioAttributes.CONTENT_TYPE_SONIFICATION
-                    )
+                    .setUsage(uso)
+                    .setContentType(contenido)
                     .build()
             )
             fuente(mp)

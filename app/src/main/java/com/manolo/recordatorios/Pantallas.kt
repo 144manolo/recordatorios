@@ -535,6 +535,9 @@ fun PantallaAjustes(ir: (Pantalla) -> Unit, nuevo: () -> Unit) {
                 FilaAjuste(Ico.mic, Color(0xFFFFE4E6), Color(0xFFC81E4A), "Mensajes de voz", "Suena tu voz si la grabaste") {
                     Switch(checked = a.voces, onCheckedChange = { Repo.guardarAjustes(ctx, a.copy(voces = it)) }, colors = verdeSwitch)
                 }
+                FilaAjuste(Ico.campana, Color(0xFFFFEBDC), Color(0xFFE8650F), "Sonar como alarma", "Suena aunque el móvil esté en silencio") {
+                    Switch(checked = a.alarma, onCheckedChange = { Repo.guardarAjustes(ctx, a.copy(alarma = it)) }, colors = verdeSwitch)
+                }
                 FilaAjuste(Ico.vibrar, Color(0xFFEEE7FF), Color(0xFF6D45E0), "Vibración", null) {
                     Switch(checked = a.vibracion, onCheckedChange = { Repo.guardarAjustes(ctx, a.copy(vibracion = it)) }, colors = verdeSwitch)
                 }
@@ -573,8 +576,12 @@ fun PantallaAjustes(ir: (Pantalla) -> Unit, nuevo: () -> Unit) {
                 }
             }
 
-            BotonGrande("Probar una notificación", Ico.campana, Col.ajustes, Modifier.fillMaxWidth(), colorTexto = Col.ajustes) {
+            BotonGrande("Probar aviso ahora", Ico.campana, Col.ajustes, Modifier.fillMaxWidth(), colorTexto = Col.ajustes) {
                 Notif.prueba(ctx)
+            }
+            BotonGrande("Probar con el móvil bloqueado", Ico.reloj, Col.ajustes, Modifier.fillMaxWidth(), colorTexto = Col.ajustes) {
+                Alarmas.probar(ctx, 30)
+                Toast.makeText(ctx, "Bloquea el móvil y espera 30 segundos", Toast.LENGTH_LONG).show()
             }
             Text(
                 "Versión ${runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrDefault("?")}",

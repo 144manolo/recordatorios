@@ -11,6 +11,8 @@ import java.util.Locale
 
 object Alarmas {
     private const val DESFASE_POSPONER = 100000
+    private const val COD_KEFIR = 900001
+    private const val COD_PRUEBA = 900002
     private const val FLAGS = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 
     private fun intent(ctx: Context, id: Int, fecha: String, hora: String, pospuesto: Boolean, repeticion: Int) =
@@ -38,6 +40,30 @@ object Alarmas {
             )
             poner(am, sig.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), pi)
         }
+        programarKefir(ctx)
+    }
+
+    /** Aviso de kéfir listo, 24 h después de hacerlo. */
+    fun programarKefir(ctx: Context) {
+        val am = ctx.getSystemService(AlarmManager::class.java) ?: return
+        val listo = Repo.ultimoKefir()?.plusHours(24)
+        if (!Repo.kefirAviso || listo == null || !listo.isAfter(LocalDateTime.now())) {
+            cancelarCodigo(ctx, COD_KEFIR)
+            return
+        }
+        val pi = PendingIntent.getBroadcast(
+            ctx, COD_KEFIR, Intent(ctx, AlarmaReceiver::class.java).putExtra("especial", "kefir"), FLAGS
+        )
+        poner(am, listo.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), pi)
+    }
+
+    /** Aviso de prueba por el camino real, dentro de unos segundos. */
+    fun probar(ctx: Context, segundos: Int) {
+        val am = ctx.getSystemService(AlarmManager::class.java) ?: return
+        val pi = PendingIntent.getBroadcast(
+            ctx, COD_PRUEBA, Intent(ctx, AlarmaReceiver::class.java).putExtra("especial", "prueba"), FLAGS
+        )
+        poner(am, System.currentTimeMillis() + segundos * 1000L, pi)
     }
 
     private fun cancelarCodigo(ctx: Context, codigo: Int) {

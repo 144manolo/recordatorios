@@ -40,7 +40,9 @@ data class Ajustes(
     val posponerMin: Int = 10,
     val vibracion: Boolean = true,
     val voces: Boolean = true,
-    val sonido: String? = null
+    val sonido: String? = null,
+    /** Sonar como alarma (aunque el móvil esté en silencio). */
+    val alarma: Boolean = true
 )
 
 data class Ocurrencia(val rec: Recordatorio, val fecha: LocalDate, val hora: String) {
@@ -62,6 +64,19 @@ object Repo {
         private set
     private var hechos: MutableSet<String> = mutableSetOf()
     private var cargado = false
+
+    // Agua (ml por día), peso para calcular lo saludable y días de deporte/calor.
+    private var agua: MutableMap<String, Int> = mutableMapOf()
+    var peso: Int = 0
+        private set
+    private var deporte: MutableSet<String> = mutableSetOf()
+
+    // Kéfir: momentos en que se hizo, foto y aviso a las 24 h.
+    private var kefir: MutableList<String> = mutableListOf()
+    var kefirFoto: String? = null
+        private set
+    var kefirAviso: Boolean = true
+        private set
 
     /** Cambia cada vez que se guarda algo, para refrescar la pantalla. */
     var version by mutableIntStateOf(0)
@@ -92,8 +107,20 @@ object Repo {
             posponerMin = a.optInt("posponerMin", 10),
             vibracion = a.optBoolean("vibracion", true),
             voces = a.optBoolean("voces", true),
-            sonido = texto(a, "sonido")
+            sonido = texto(a, "sonido"),
+            alarma = a.optBoolean("alarma", true)
         )
+        val ag = o.optJSONObject("agua")
+        val mapa = mutableMapOf<String, Int>()
+        if (ag != null) for (k in ag.keys()) mapa[k] = ag.optInt(k)
+        agua = mapa
+        peso = o.optInt("peso", 0)
+        val dep = o.optJSONArray("deporte") ?: JSONArray()
+        deporte = (0 until dep.length()).map { dep.getString(it) }.toMutableSet()
+        val kf = o.optJSONArray("kefir") ?: JSONArray()
+        kefir = (0 until kf.length()).map { kf.getString(it) }.toMutableList()
+        kefirFoto = texto(o, "kefirFoto")
+        kefirAviso = o.optBoolean("kefirAviso", true)
     }
 
     private fun json(): String {
@@ -105,7 +132,14 @@ object Repo {
             put("vibracion", ajustes.vibracion)
             put("voces", ajustes.voces)
             put("sonido", ajustes.sonido ?: JSONObject.NULL)
+            put("alarma", ajustes.alarma)
         })
+        o.put("agua", JSONObject().apply { agua.forEach { (k, v) -> put(k, v) } })
+        o.put("peso", peso)
+        o.put("deporte", JSONArray().apply { deporte.forEach { put(it) } })
+        o.put("kefir", JSONArray().apply { kefir.forEach { put(it) } })
+        o.put("kefirFoto", kefirFoto ?: JSONObject.NULL)
+        o.put("kefirAviso", kefirAviso)
         return o.toString()
     }
 
@@ -129,6 +163,77 @@ object Repo {
         } catch (e: Exception) {
             false
         }
+    }
+
+    // ---------- Agua ----------
+
+    fun aguaDe(d: LocalDate): Int = agua[d.toString()] ?: 0
+
+    fun ponerAgua(ctx: Context, d: LocalDate, ml: Int) {
+        agua[d.toString()] = ml.coerceIn(0, 5000)
+        escribir(ctx)
+    }
+
+    /** Cantidad orientativa: 35 ml por kilo (entre 1,5 y 4 L), 2 L sin peso, +0,5 L con deporte o calor. */
+    fun objetivoAgua(d: LocalDate): Int {
+        val base = if (peso > 0) (peso * 35).coerceIn(1500, 4000) else 2000
+        val extra = if (d.toString() in deporte) 500 else 0
+        return ((base + extra + 50) / 100) * 100
+    }
+
+    fun ponerPeso(ctx: Context, kg: Int) {
+        peso = kg
+        escribir(ctx)
+    }
+
+    fun hayDeporte(d: LocalDate) = d.toString() in deporte
+
+    fun ponerDeporte(ctx: Context, d: LocalDate, si: Boolean) {
+        if (si) deporte.add(d.toString()) else deporte.remove(d.toString())
+        escribir(ctx)
+    }
+
+    /** Media de los días con algo apuntado, en ml. */
+    fun mediaAgua(hasta: LocalDate, dias: Int): Int {
+        val valores = (0 until dias).map { aguaDe(hasta.minusDays(it.toLong())) }.filter { it > 0 }
+        return if (valores.isEmpty()) 0 else valores.sum() / valores.size
+    }
+
+    fun diasCumplidos(hasta: LocalDate, dias: Int): Int =
+        (0 until dias).count {
+            val d = hasta.minusDays(it.toLong())
+            aguaDe(d) > 0 && aguaDe(d) >= objetivoAgua(d)
+        }
+
+    // ---------- Kéfir ----------
+
+    fun historialKefir(): List<LocalDateTime> =
+        kefir.mapNotNull { runCatching { LocalDateTime.parse(it) }.getOrNull() }.sortedDescending()
+
+    fun ultimoKefir(): LocalDateTime? = historialKefir().firstOrNull()
+
+    fun apuntarKefir(ctx: Context, momento: LocalDateTime) {
+        kefir.add(momento.withSecond(0).withNano(0).toString())
+        kefir = historialKefir().take(60).map { it.toString() }.toMutableList()
+        escribir(ctx)
+        Alarmas.programarKefir(ctx)
+    }
+
+    fun borrarKefir(ctx: Context, momento: LocalDateTime) {
+        kefir.removeAll { runCatching { LocalDateTime.parse(it) }.getOrNull() == momento }
+        escribir(ctx)
+        Alarmas.programarKefir(ctx)
+    }
+
+    fun ponerKefirFoto(ctx: Context, uri: String?) {
+        kefirFoto = uri
+        escribir(ctx)
+    }
+
+    fun ponerKefirAviso(ctx: Context, si: Boolean) {
+        kefirAviso = si
+        escribir(ctx)
+        Alarmas.programarKefir(ctx)
     }
 
     fun guardarAjustes(ctx: Context, a: Ajustes) {
