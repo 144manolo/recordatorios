@@ -53,4 +53,6 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
+    // Lectura de texto en fotos, sin internet (modelo incluido en la app)
+    implementation("com.google.mlkit:text-recognition:16.0.1")
 }

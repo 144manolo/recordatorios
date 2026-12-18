@@ -71,7 +71,9 @@ object Notif {
         )
 
         val extras = mutableListOf(hora)
-        if (r.categoria.isNotBlank() && r.categoria != "Otra") extras.add(r.categoria)
+        if (r.dosis.isNotBlank()) extras.add(r.dosis)
+        if (r.lugar.isNotBlank()) extras.add(r.lugar)
+        if (r.categoria.isNotBlank() && r.categoria != "Otra" && r.salud == null) extras.add(r.categoria)
         if (r.adjuntos.isNotEmpty()) extras.add(if (r.adjuntos.size == 1) "1 adjunto" else "${r.adjuntos.size} adjuntos")
         if (r.notas.isNotBlank()) extras.add(r.notas)
         val texto = extras.joinToString(" · ")
@@ -91,6 +93,32 @@ object Notif {
             builder.addAction(0, "Posponer ${Repo.ajustes.posponerMin} min", posponer)
         }
         return nid to builder.build()
+    }
+
+    fun textoAntelacion(min: Int): String = when {
+        min >= 1440 && min % 1440 == 0 -> if (min == 1440) "mañana" else "dentro de ${min / 1440} días"
+        min >= 60 && min % 60 == 0 -> if (min == 60) "dentro de 1 hora" else "dentro de ${min / 60} horas"
+        else -> "dentro de $min minutos"
+    }
+
+    /** Aviso antes de una cita médica. */
+    fun previo(ctx: Context, r: Recordatorio, min: Int): Pair<Int, Notification> {
+        crearCanales(ctx)
+        val nid = 500000 + r.id * 8 + r.previos.indexOf(min).coerceAtLeast(0)
+        val hora = r.horas.minOrNull() ?: ""
+        val texto = listOf("A las $hora", r.lugar).filter { it.isNotBlank() }.joinToString(" · ")
+        val n = NotificationCompat.Builder(ctx, canal())
+            .setSmallIcon(R.drawable.ic_notif)
+            .setContentTitle("Cita " + textoAntelacion(min) + ": " + r.titulo)
+            .setContentText(texto)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(texto + (if (r.adjuntos.isNotEmpty()) "\nTienes ${r.adjuntos.size} documento(s) en la app." else "")))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setColor(0xFF3DFFA2.toInt())
+            .setContentIntent(abrirApp(ctx, nid))
+            .setAutoCancel(true)
+            .build()
+        return nid to n
     }
 
     fun kefir(ctx: Context, hecho: LocalDateTime?): Pair<Int, Notification> {

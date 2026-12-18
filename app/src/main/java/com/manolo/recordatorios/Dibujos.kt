@@ -135,6 +135,37 @@ val DIBUJOS: Map<String, List<Trazo>> = mapOf(
         Trazo("M17.5 19H8a6 6 0 1 1 5.7-8h1.8a4.5 4.5 0 0 1 0 9z", CIAN),
         Trazo("M12 17v-6M9.5 13.5L12 11l2.5 2.5", BLANCO, ancho = 1.3f)
     ),
+    "pastilla" to listOf(
+        Trazo("M14.5 3.5a4.95 4.95 0 0 1 7 7l-5.5 5.5-7-7z", ROSA, relleno = true, alfa = 0.55f),
+        Trazo("M9 9l-5.5 5.5a4.95 4.95 0 0 0 7 7l5.5-5.5z", BLANCO, relleno = true, alfa = 0.3f),
+        Trazo("M14.5 3.5a4.95 4.95 0 0 1 7 7l-11 11a4.95 4.95 0 0 1-7-7z", ROSA),
+        Trazo("M9 9l7 7", ROSA),
+        Trazo(c(5.5f, 5.5f, 2.3f), CIAN, relleno = true, alfa = 0.45f),
+        Trazo(c(5.5f, 5.5f, 2.3f), CIAN)
+    ),
+    "cita" to listOf(
+        Trazo("M5 3v5a4 4 0 0 0 8 0V3", VERDE),
+        Trazo("M9 12v3a5 5 0 0 0 10 0v-2", VERDE),
+        Trazo(c(19f, 11f, 2f), CIAN, relleno = true, alfa = 0.6f),
+        Trazo(c(19f, 11f, 2f), CIAN),
+        Trazo("M4 3h2M12 3h2", BLANCO, ancho = 1.3f)
+    ),
+    "salud" to listOf(
+        Trazo("M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z", VERDE, relleno = true),
+        Trazo("M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z", VERDE),
+        Trazo("M12 8.5v6M9 11.5h6", BLANCO, ancho = 1.6f)
+    ),
+    "foto" to listOf(
+        Trazo("M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z", CIAN, relleno = true),
+        Trazo("M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z", CIAN),
+        Trazo(c(12f, 13f, 3.3f), ROSA)
+    ),
+    "documento" to listOf(
+        Trazo("M14 2.5H6.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8z", VIOLETA, relleno = true),
+        Trazo("M14 2.5H6.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8z", VIOLETA),
+        Trazo("M14 2.5V8h5.5", VIOLETA),
+        Trazo("M8 13h8M8 16.5h6", BLANCO, ancho = 1.2f)
+    ),
     "usuario" to listOf(
         Trazo(c(12f, 8f, 4f), ROSA, relleno = true),
         Trazo(c(12f, 8f, 4f), ROSA),

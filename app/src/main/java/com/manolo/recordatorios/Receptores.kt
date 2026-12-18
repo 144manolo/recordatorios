@@ -17,6 +17,13 @@ class AlarmaReceiver : BroadcastReceiver() {
                 Aviso.lanzar(ctx, nid, n, null, null)
                 return
             }
+            "previo" -> {
+                val r = Repo.recordatorios.find { it.id == intent.getIntExtra("id", -1) } ?: return
+                if (!r.activo) return
+                val (nid, n) = Notif.previo(ctx, r, intent.getIntExtra("minutos", 0))
+                Aviso.lanzar(ctx, nid, n, r.voz?.takeIf { File(it).exists() }, r.sonido)
+                return
+            }
             "prueba" -> {
                 val (nid, n) = Notif.construirPrueba(ctx)
                 Aviso.lanzar(ctx, nid, n, null, null)

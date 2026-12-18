@@ -102,11 +102,20 @@ fun Editor(inicial: Recordatorio, onCerrar: () -> Unit) {
     var hasta by remember { mutableStateOf(inicial.hasta) }
     var fin by remember { mutableStateOf(inicial.fin) }
     var masOpciones by remember {
-        mutableStateOf(inicial.adjuntos.isNotEmpty() || inicial.insistir || inicial.notas.isNotBlank() || inicial.categoria != "Otra")
+        mutableStateOf(inicial.adjuntos.isNotEmpty() || inicial.insistir || inicial.notas.isNotBlank() || inicial.categoria != "Otra" || inicial.salud != null)
     }
     var error by remember { mutableStateOf("") }
     var confirmarBorrar by remember { mutableStateOf(false) }
     var menuVoces by remember { mutableStateOf(false) }
+    val salud = inicial.salud
+    var dosis by remember { mutableStateOf(inicial.dosis) }
+    var lugar by remember { mutableStateOf(inicial.lugar) }
+    val previos = remember { mutableStateListOf<Int>().apply { addAll(inicial.previos) } }
+    var fotoPendiente by remember { mutableStateOf<String?>(null) }
+    val camara = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val u = fotoPendiente
+        if (ok && u != null && u !in adjuntos) adjuntos.add(u)
+    }
 
     val elegirSonido = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         if (res.resultCode == Activity.RESULT_OK) sonido = uriSonidoElegido(res.data)?.toString()
@@ -143,9 +152,31 @@ fun Editor(inicial: Recordatorio, onCerrar: () -> Unit) {
                 .padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Etiqueta("Qué tengo que recordar", Modifier.padding(top = 14.dp))
-            CampoTexto(titulo, { titulo = it; error = "" }, Modifier.fillMaxWidth(), pista = "Ej.: Beber agua", color = e.color)
+            Etiqueta(
+                when (salud) {
+                    "med" -> "Medicamento"
+                    "cita" -> "Médico o especialidad"
+                    else -> "Qué tengo que recordar"
+                }, Modifier.padding(top = 14.dp)
+            )
+            CampoTexto(
+                titulo, { titulo = it; error = "" }, Modifier.fillMaxWidth(),
+                pista = when (salud) {
+                    "med" -> "Ej.: Omeprazol 20 mg"
+                    "cita" -> "Ej.: Cardiología"
+                    else -> "Ej.: Beber agua"
+                }, color = e.color
+            )
+            if (salud == "med") {
+                Etiqueta("Dosis", Modifier.padding(top = 8.dp))
+                CampoTexto(dosis, { dosis = it }, Modifier.fillMaxWidth(), pista = "Ej.: 1 comprimido", color = e.color)
+            }
+            if (salud == "cita") {
+                Etiqueta("Lugar", Modifier.padding(top = 8.dp))
+                CampoTexto(lugar, { lugar = it }, Modifier.fillMaxWidth(), pista = "Ej.: Hospital, planta 2, consulta 5", color = e.color, unaLinea = false)
+            }
 
+            if (salud != "cita") {
             // --- Tipo ---
             Etiqueta("Tipo · puedes cambiarlo cuando quieras", Modifier.padding(top = 8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -171,6 +202,7 @@ fun Editor(inicial: Recordatorio, onCerrar: () -> Unit) {
                     }
                 }
             }
+            }
 
             if (tipo == Tipo.FIJO) {
                 Etiqueta("Qué días", Modifier.padding(top = 8.dp))
@@ -182,7 +214,7 @@ fun Editor(inicial: Recordatorio, onCerrar: () -> Unit) {
                 }
             }
             if (tipo == Tipo.PUNTUAL) {
-                Etiqueta("Qué día", Modifier.padding(top = 8.dp))
+                Etiqueta(if (salud == "cita") "Día de la cita" else "Qué día", Modifier.padding(top = 8.dp))
                 val f = runCatching { LocalDate.parse(fecha) }.getOrDefault(LocalDate.now())
                 BotonNeon(
                     f.format(DateTimeFormatter.ofPattern("EEEE d 'de' MMMM yyyy", ES)), e.color, Modifier.fillMaxWidth(), icono = Ico.calendario
@@ -190,8 +222,8 @@ fun Editor(inicial: Recordatorio, onCerrar: () -> Unit) {
             }
 
             // --- Horario ---
-            Etiqueta("Horario", Modifier.padding(top = 8.dp))
-            Row {
+            Etiqueta(if (salud == "cita") "Hora de la cita" else "Horario", Modifier.padding(top = 8.dp))
+            if (salud != "cita") Row {
                 Opcion("HORAS SUELTAS", !porIntervalo, e.color, Modifier.weight(1f)) { porIntervalo = false }
                 Opcion("INTERVALO", porIntervalo, e.color, Modifier.weight(1f)) { porIntervalo = true }
             }
@@ -263,6 +295,16 @@ fun Editor(inicial: Recordatorio, onCerrar: () -> Unit) {
                         if (fin == null) "En una fecha" else "El " + fechaCorta(fin), fin != null, e.color, Modifier.weight(1.4f)
                     ) { elegirFecha(ctx, fin ?: LocalDate.now().plusMonths(1).toString()) { fin = it } }
                 }
+            }
+
+            if (salud == "cita") {
+                Etiqueta("Avisarme antes", Modifier.padding(top = 8.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (m in PREVIOS_POSIBLES) {
+                        Opcion(textoPrevio(m), m in previos, Col.verde) { if (m in previos) previos.remove(m) else previos.add(m) }
+                    }
+                }
+                Text("Además te aviso a la hora de la cita.", fontSize = 12.sp, color = Col.texto3)
             }
 
             // --- Voz y sonido ---
@@ -360,8 +402,8 @@ fun Editor(inicial: Recordatorio, onCerrar: () -> Unit) {
                 )
             }
             if (masOpciones) {
-                Etiqueta("Categoría")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (salud == null) Etiqueta("Categoría")
+                if (salud == null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (c in CATEGORIAS) {
                         val sel = categoria == c.nombre
                         Column(
@@ -389,9 +431,24 @@ fun Editor(inicial: Recordatorio, onCerrar: () -> Unit) {
                     }
                 }
 
-                Etiqueta("Adjuntos", Modifier.padding(top = 8.dp))
+                Etiqueta(
+                    when (salud) {
+                        "med" -> "Receta y documentos"
+                        "cita" -> "Citación y documentos"
+                        else -> "Adjuntos"
+                    }, Modifier.padding(top = 8.dp)
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BotonNeon("Foto", Col.cian, Modifier.weight(1f), icono = Ico.camara) { elegirAdjunto.launch(arrayOf("image/*")) }
+                    BotonNeon("Cámara", Col.cian, Modifier.weight(1f), icono = Ico.camara) {
+                        val u = Lector.nuevaFoto(ctx)
+                        fotoPendiente = u.toString()
+                        try {
+                            camara.launch(u)
+                        } catch (ex: Exception) {
+                            Toast.makeText(ctx, "No se pudo abrir la cámara.", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                    BotonNeon("Galería", Col.cian, Modifier.weight(1f), icono = Ico.camara) { elegirAdjunto.launch(arrayOf("image/*")) }
                     BotonNeon("Archivo", Col.violeta, Modifier.weight(1f), icono = Ico.clip) { elegirAdjunto.launch(arrayOf("*/*")) }
                 }
                 for (adj in adjuntos.toList()) {
@@ -466,7 +523,10 @@ fun Editor(inicial: Recordatorio, onCerrar: () -> Unit) {
                         inicial.copy(
                             titulo = titulo.trim(),
                             notas = notas.trim(),
-                            categoria = categoria,
+                            categoria = if (salud != null) "Salud" else categoria,
+                            dosis = dosis.trim(),
+                            lugar = lugar.trim(),
+                            previos = previos.toList().sortedDescending(),
                             tipo = tipo,
                             horas = horasFinal,
                             dias = if (tipo == Tipo.FIJO) dias.toSet() else emptySet(),

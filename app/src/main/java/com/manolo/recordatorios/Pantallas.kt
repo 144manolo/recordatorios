@@ -350,7 +350,7 @@ fun PantallaLista(tipo: Tipo, volver: () -> Unit, editar: (Recordatorio) -> Unit
     val v = Repo.version
     val e = estiloTipo(tipo)
     val lista = remember(v, tipo) {
-        Repo.recordatorios.filter { it.tipo == tipo }
+        Repo.recordatorios.filter { it.tipo == tipo && it.salud == null }
             .sortedWith(compareBy<Recordatorio>({ !it.activo }, { it.fecha ?: "" }, { it.horas.minOrNull() ?: "" }))
     }
     val titulo = when (tipo) {

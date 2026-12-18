@@ -39,7 +39,13 @@ data class Recordatorio(
     val desde: String = "09:00",
     val hasta: String = "21:00",
     /** Último día en que avisa (aaaa-mm-dd); null = nunca termina. */
-    val fin: String? = null
+    val fin: String? = null,
+    /** Salud: "med" (medicación), "cita" (cita médica) o null. */
+    val salud: String? = null,
+    val dosis: String = "",
+    val lugar: String = "",
+    /** Avisos antes de la cita, en minutos (1440 = un día antes). */
+    val previos: List<Int> = emptyList()
 )
 
 data class VozGuardada(val id: String, val nombre: String, val ruta: String, val ms: Int)
@@ -257,6 +263,24 @@ object Repo {
 
     fun usosDeVoz(ruta: String): Int = recordatorios.count { it.voz == ruta }
 
+    // ---------- Salud ----------
+
+    fun medicacion(): List<Recordatorio> = recordatorios.filter { it.salud == "med" }
+
+    fun citas(): List<Recordatorio> = recordatorios.filter { it.salud == "cita" }
+        .sortedBy { (it.fecha ?: "") + (it.horas.minOrNull() ?: "") }
+
+    fun momentoCita(r: Recordatorio): LocalDateTime? {
+        val d = runCatching { LocalDate.parse(r.fecha) }.getOrNull() ?: return null
+        val h = runCatching { LocalTime.parse(r.horas.minOrNull()) }.getOrNull() ?: return null
+        return LocalDateTime.of(d, h)
+    }
+
+    fun proximaCita(): Recordatorio? {
+        val ahora = LocalDateTime.now()
+        return citas().firstOrNull { it.activo && (momentoCita(it)?.isAfter(ahora) ?: false) }
+    }
+
     // ---------- Agua ----------
 
     fun aguaDe(d: LocalDate): Int = agua[d.toString()] ?: 0
@@ -468,6 +492,10 @@ object Repo {
         put("desde", r.desde)
         put("hasta", r.hasta)
         put("fin", r.fin ?: JSONObject.NULL)
+        put("salud", r.salud ?: JSONObject.NULL)
+        put("dosis", r.dosis)
+        put("lugar", r.lugar)
+        put("previos", JSONArray().apply { r.previos.forEach { put(it) } })
     }
 
     private fun texto(o: JSONObject, campo: String): String? =
@@ -499,7 +527,11 @@ object Repo {
             intervalo = o.optInt("intervalo", 0),
             desde = o.optString("desde", "09:00"),
             hasta = o.optString("hasta", "21:00"),
-            fin = texto(o, "fin")
+            fin = texto(o, "fin"),
+            salud = texto(o, "salud"),
+            dosis = o.optString("dosis"),
+            lugar = o.optString("lugar"),
+            previos = (o.optJSONArray("previos") ?: JSONArray()).let { a -> (0 until a.length()).map { a.getInt(it) } }
         )
     }
 }

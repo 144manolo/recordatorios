@@ -140,6 +140,7 @@ fun App() {
                 Pantalla.AJUSTES -> PantallaAjustes(ir) { nuevo(Tipo.DIARIO) }
                 Pantalla.LISTA -> PantallaLista(tipoLista, { pantalla = Pantalla.INICIO }, editar) { nuevo(tipoLista) }
                 Pantalla.AGUA -> PantallaAgua { pantalla = Pantalla.INICIO }
+                Pantalla.SALUD -> PantallaSalud({ pantalla = Pantalla.INICIO }, editar)
                 Pantalla.VOZ -> PantallaDictado(
                     onCerrar = { pantalla = Pantalla.INICIO },
                     onEditar = { r -> pantalla = Pantalla.INICIO; editando = r }
@@ -162,9 +163,9 @@ fun PantallaInicio(
     val hechas = deHoy.count { Repo.estaHecho(it.clave) }
     val proximos = remember(v) { Repo.proximas(LocalDateTime.now(), 3) }
     val todos = Repo.recordatorios
-    val nDiarios = todos.count { it.tipo == Tipo.DIARIO && it.activo }
-    val nFijos = todos.count { it.tipo == Tipo.FIJO && it.activo }
-    val nPuntuales = todos.count { it.tipo == Tipo.PUNTUAL && (it.fecha ?: "") >= hoy.toString() }
+    val nDiarios = todos.count { it.tipo == Tipo.DIARIO && it.activo && it.salud == null }
+    val nFijos = todos.count { it.tipo == Tipo.FIJO && it.activo && it.salud == null }
+    val nPuntuales = todos.count { it.tipo == Tipo.PUNTUAL && it.salud == null && (it.fecha ?: "") >= hoy.toString() }
     val hora = LocalTime.now().hour
     val saludo = when {
         hora < 6 -> "Buenas noches"
@@ -259,6 +260,7 @@ fun PantallaInicio(
                 }
                 MosaicoAgua(Modifier.weight(1f)) { ir(Pantalla.AGUA) }
             }
+            MosaicoSalud(Modifier.padding(top = 10.dp)) { ir(Pantalla.SALUD) }
             FranjaKefir(Modifier.padding(top = 10.dp)) { verKefir = true }
 
             // --- Próximos ---
