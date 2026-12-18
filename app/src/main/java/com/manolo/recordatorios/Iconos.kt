@@ -87,5 +87,7 @@ object Ico {
     val reloj by lazy { icono("reloj", "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0", "M12 7v5l3 3") }
     val gota by lazy { icono("gota", "M12 2.7c-3.2 4-6 7.4-6 10.8a6 6 0 0 0 12 0c0-3.4-2.8-6.8-6-10.8z") }
     val tarro by lazy { icono("tarro", "M8 3h8v3H8z", "M7 6h10a1 1 0 0 1 1 1v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V7a1 1 0 0 1 1-1z", "M6 11h12") }
+    val lapiz by lazy { icono("lapiz", "M4 20h4L19 9l-4-4L4 16z", "M13.5 6.5l4 4") }
+    val abajo by lazy { icono("abajo", "M6 9l6 6 6-6") }
     val archivo by lazy { icono("archivo", "M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z", "M14 3v6h6") }
 }

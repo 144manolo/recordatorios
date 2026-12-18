@@ -8,16 +8,15 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,18 +26,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -50,18 +42,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceAtLeast
@@ -73,14 +61,6 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
-private val AGUA_FONDO = Color(0xFF0369A1)
-private val AGUA_FUERTE = Color(0xFF0284C7)
-private val AGUA_CLARO = Color(0xFFE0F2FE)
-private val AGUA_TEXTO = Color(0xFF075985)
-private val KEFIR_FONDO = Color(0xFFF3EDE2)
-private val KEFIR_FUERTE = Color(0xFF8B6B3D)
-private val KEFIR_TEXTO = Color(0xFF5B4524)
-
 /** 1250 → "1,25"; 2000 → "2,0" */
 fun litros(ml: Int): String {
     val l = ml / 1000f
@@ -89,7 +69,7 @@ fun litros(ml: Int): String {
 
 private val HORA = DateTimeFormatter.ofPattern("HH:mm")
 
-// ======================= MOSAICOS DE INICIO =======================
+// ======================= INICIO =======================
 
 @Composable
 fun MosaicoAgua(modifier: Modifier, onClick: () -> Unit) {
@@ -97,97 +77,75 @@ fun MosaicoAgua(modifier: Modifier, onClick: () -> Unit) {
     val hoy = LocalDate.now()
     val ml = remember(v) { Repo.aguaDe(hoy) }
     val objetivo = remember(v) { Repo.objetivoAgua(hoy) }
-    Column(
-        modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(AGUA_CLARO)
-            .clickable(onClick = onClick)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Box(
-            Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(AGUA_FUERTE),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(Ico.gota, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+    Panel(modifier, borde = Col.cian, corte = 12.dp, onClick = onClick) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AnilloNeon(ml.toFloat() / objetivo, 58.dp, listOf(Col.cian, Col.cianClaro), Color(0xFF11303A), grosor = 6.dp) {
+                Dibujo("agua", 24.dp)
+            }
+            Column {
+                Etiqueta("Agua", color = Col.cianClaro)
+                Text(
+                    "${litros(ml)} L", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Col.texto,
+                    style = androidx.compose.ui.text.TextStyle(shadow = brillo(Col.cian))
+                )
+                Text("de ${litros(objetivo)} L", fontSize = 12.sp, color = Col.texto2)
+            }
         }
-        Text("Agua", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = AGUA_TEXTO)
-        Text("${litros(ml)} de ${litros(objetivo)} L", fontSize = 13.sp, color = AGUA_TEXTO)
-        BarraProgreso(ml.toFloat() / objetivo, AGUA_FUERTE, Color.White)
     }
 }
 
 @Composable
-fun MosaicoKefir(modifier: Modifier, onClick: () -> Unit) {
+fun FranjaKefir(modifier: Modifier, onClick: () -> Unit) {
     val v = Repo.version
     val ultimo = remember(v) { Repo.ultimoKefir() }
     val texto = when {
-        ultimo == null -> "Toca para apuntarlo"
-        ultimo.toLocalDate() == LocalDate.now() -> "Hecho hoy a las " + ultimo.format(HORA)
-        else -> "Último: " + etiquetaDia(ultimo.toLocalDate()).lowercase(ES) + " " + ultimo.format(HORA)
+        ultimo == null -> "Toca para apuntar cuándo lo haces"
+        else -> "Hecho " + etiquetaDia(ultimo.toLocalDate()).lowercase(ES) + " " + ultimo.format(HORA) +
+            " · listo " + etiquetaDia(ultimo.plusHours(24).toLocalDate()).lowercase(ES) + " " + ultimo.format(HORA)
     }
-    Column(
-        modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(KEFIR_FONDO)
-            .clickable(onClick = onClick)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        ImagenKefir(Repo.kefirFoto, 40.dp)
-        Text("Kéfir", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = KEFIR_TEXTO)
-        Text(texto, fontSize = 13.sp, color = KEFIR_TEXTO)
-    }
-}
-
-@Composable
-private fun BarraProgreso(fraccion: Float, color: Color, fondo: Color) {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(8.dp)
-            .clip(RoundedCornerShape(4.dp))
-            .background(fondo)
-    ) {
-        Box(
-            Modifier
-                .fillMaxHeight()
-                .fillMaxWidth(fraccion.coerceIn(0f, 1f))
-                .clip(RoundedCornerShape(4.dp))
-                .background(color)
-        )
+    Panel(modifier.fillMaxWidth(), borde = Col.crema, corte = 12.dp, onClick = onClick, relleno = androidx.compose.foundation.layout.PaddingValues(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            ImagenKefir(Repo.kefirFoto, 44.dp)
+            Column(Modifier.weight(1f)) {
+                Etiqueta("Kéfir", color = Col.crema)
+                Text(texto, fontSize = 14.sp, color = Col.texto)
+            }
+            Text(
+                "APUNTAR", color = Col.crema, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
+                modifier = Modifier
+                    .border(1.dp, Col.crema, RectangleShape)
+                    .padding(horizontal = 10.dp, vertical = 8.dp)
+            )
+        }
     }
 }
 
-// ======================= PANTALLA AGUA =======================
+// ======================= AGUA =======================
 
 @Composable
 fun PantallaAgua(volver: () -> Unit) {
     val ctx = LocalContext.current
     val v = Repo.version
     val hoy = LocalDate.now()
-    val guardado = remember(v) { Repo.aguaDe(hoy) }
-    var ml by remember(guardado) { mutableFloatStateOf(guardado.toFloat()) }
-    val objetivo = remember(v) { Repo.objetivoAgua(hoy) }
+    var dia by remember { mutableStateOf(hoy) }
+    val guardado = remember(v, dia) { Repo.aguaDe(dia) }
+    var ml by remember(guardado, dia) { mutableFloatStateOf(guardado.toFloat()) }
+    val objetivo = remember(v, dia) { Repo.objetivoAgua(dia) }
     var pesoTexto by remember { mutableStateOf(if (Repo.peso > 0) Repo.peso.toString() else "") }
     val mlEntero = ml.roundToInt()
 
     fun guardar(nuevo: Int) {
         val n = nuevo.coerceIn(0, 5000)
         ml = n.toFloat()
-        Repo.ponerAgua(ctx, hoy, n)
+        Repo.ponerAgua(ctx, dia, n)
     }
 
     Column(
         Modifier
             .fillMaxSize()
-            .background(AGUA_FONDO)
             .statusBarsPadding()
     ) {
-        Cabecera("Agua", onAtras = volver)
+        Cabecera("Agua", onAtras = volver, color = Col.cian)
         Column(
             Modifier
                 .weight(1f)
@@ -195,130 +153,95 @@ fun PantallaAgua(volver: () -> Unit) {
                 .padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Spacer(Modifier.height(6.dp))
-            // --- Lo de hoy ---
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(Color.White)
-                    .padding(18.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                    Vaso(mlEntero.toFloat() / objetivo)
-                    Column {
-                        Text("Hoy llevas", fontSize = 14.sp, color = Col.gris)
-                        Text("${litros(mlEntero)} L", fontSize = 40.sp, fontWeight = FontWeight.ExtraBold, color = AGUA_FONDO)
-                        Text("de ${litros(objetivo)} L recomendados", fontSize = 14.sp, color = Col.gris)
-                        val falta = objetivo - mlEntero
-                        Text(
-                            if (falta <= 0) "¡Objetivo cumplido!" else "Te faltan ${litros(falta)} L",
-                            fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                            color = if (falta <= 0) Col.verde else AGUA_TEXTO
-                        )
-                    }
+            // --- Día ---
+            Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                BotonCuadro(Ico.atras, "Día anterior", Col.cian) { dia = dia.minusDays(1) }
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Etiqueta(if (dia == hoy) "Hoy" else "Apuntando otro día", color = if (dia == hoy) Col.cianClaro else Col.naranjaClaro)
+                    Text(fechaLarga(dia), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Col.texto)
                 }
-                Slider(
-                    value = ml,
-                    onValueChange = { ml = ((it / 50f).roundToInt() * 50).toFloat() },
-                    onValueChangeFinished = { Repo.ponerAgua(ctx, hoy, ml.roundToInt()) },
-                    valueRange = 0f..5000f,
-                    colors = SliderDefaults.colors(
-                        thumbColor = AGUA_FUERTE,
-                        activeTrackColor = AGUA_FUERTE,
-                        inactiveTrackColor = AGUA_CLARO
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(Modifier.fillMaxWidth()) {
-                    for (t in listOf("0", "1", "2", "3", "4", "5 L")) {
-                        Text(t, fontSize = 12.sp, color = Col.gris, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BotonGrande("+ Vaso", Ico.gota, AGUA_FUERTE, Modifier.weight(1f), colorTexto = AGUA_TEXTO, fondo = AGUA_CLARO) {
-                        guardar(mlEntero + 250)
-                    }
-                    BotonGrande("+ Botella", Ico.gota, AGUA_FUERTE, Modifier.weight(1f), colorTexto = AGUA_TEXTO, fondo = AGUA_CLARO) {
-                        guardar(mlEntero + 500)
-                    }
-                    BotonGrande("− 250", null, AGUA_FUERTE, Modifier.weight(0.7f), colorTexto = AGUA_TEXTO, fondo = Color(0xFFF1F4F8)) {
-                        guardar(mlEntero - 250)
-                    }
-                }
-                Text("Vaso = 250 ml · Botella = 500 ml", fontSize = 12.sp, color = Col.gris)
+                if (dia.isBefore(hoy)) BotonCuadro(Ico.adelante, "Día siguiente", Col.cian) { dia = dia.plusDays(1) }
+                else Spacer(Modifier.width(44.dp))
             }
 
+            // --- Anillo ---
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                AnilloNeon(mlEntero.toFloat() / objetivo, 200.dp, listOf(Col.cian, Col.cianClaro), Color(0xFF11303A), grosor = 14.dp) {
+                    Dibujo("agua", 34.dp)
+                    TextoBrillo("${litros(mlEntero)} L", Col.texto, 38.sp)
+                    Text("de ${litros(objetivo)} L", fontSize = 13.sp, color = Col.texto2)
+                    val falta = objetivo - mlEntero
+                    Text(
+                        if (falta <= 0) "¡objetivo cumplido!" else (if (dia == hoy) "faltan " else "faltaron ") + litros(falta) + " L",
+                        fontSize = 13.sp, color = if (falta <= 0) Col.verde else Col.cianClaro
+                    )
+                }
+            }
+
+            Slider(
+                value = ml,
+                onValueChange = { ml = ((it / 50f).roundToInt() * 50).toFloat() },
+                onValueChangeFinished = { Repo.ponerAgua(ctx, dia, ml.roundToInt()) },
+                valueRange = 0f..5000f,
+                colors = SliderDefaults.colors(
+                    thumbColor = Col.cian, activeTrackColor = Col.cian, inactiveTrackColor = Color(0xFF1B2C33)
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Row(Modifier.fillMaxWidth()) {
+                for (t in listOf("0", "1", "2", "3", "4", "5 L")) {
+                    Text(t, fontSize = 12.sp, color = Col.texto2, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BotonNeon("+ Vaso", Col.cian, Modifier.weight(1f)) { guardar(mlEntero + 250) }
+                BotonNeon("+ Botella", Col.cian, Modifier.weight(1f)) { guardar(mlEntero + 500) }
+                BotonNeon("− 250", Col.texto2, Modifier.weight(0.8f)) { guardar(mlEntero - 250) }
+            }
+            Text("Vaso = 250 ml · Botella = 500 ml", fontSize = 12.sp, color = Col.texto3)
+
+            // --- Medias y gráfica ---
+            val media7 = remember(v) { Repo.mediaAgua(hoy, 7) }
+            val media30 = remember(v) { Repo.mediaAgua(hoy, 30) }
+            val cumplidos = remember(v) { Repo.diasCumplidos(hoy, 7) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Dato("${litros(media7)} L", "media 7 días", Col.cian, Modifier.weight(1f))
+                Dato("${litros(media30)} L", "media 30 días", Col.cian, Modifier.weight(1f))
+                Dato("$cumplidos/7", "cumplidos", Col.verde, Modifier.weight(1f))
+            }
+            Grafica7Dias(hoy, dia, v) { dia = it }
+            Text("Toca una barra para corregir ese día. Verde: objetivo cumplido.", fontSize = 12.sp, color = Col.texto3)
+
             // --- Cantidad saludable ---
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Color.White)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text("TU CANTIDAD SALUDABLE", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = AGUA_FONDO, letterSpacing = 0.4.sp)
+            Panel(Modifier.fillMaxWidth(), borde = Col.cian) {
+                Etiqueta("Tu cantidad saludable", color = Col.cianClaro)
                 Text(
-                    "Se calcula con unos 35 ml por kilo de peso (entre 1,5 y 4 L). Sin peso se toman 2 L. " +
-                        "Los días de deporte o calor se suma medio litro.",
-                    fontSize = 13.sp, color = Col.gris
+                    "Unos 35 ml por kilo de peso (entre 1,5 y 4 L). Sin peso se toman 2 L. Los días de deporte o calor, medio litro más.",
+                    fontSize = 13.sp, color = Col.texto2, modifier = Modifier.padding(top = 6.dp)
                 )
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Tu peso", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Col.tinta, modifier = Modifier.weight(1f))
-                    OutlinedTextField(
-                        value = pesoTexto,
-                        onValueChange = { t ->
+                Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tu peso", fontSize = 15.sp, color = Col.texto, modifier = Modifier.weight(1f))
+                    CampoTexto(
+                        pesoTexto,
+                        { t ->
                             pesoTexto = t.filter { it.isDigit() }.take(3)
                             val kg = pesoTexto.toIntOrNull()
                             if (kg == null) Repo.ponerPeso(ctx, 0) else if (kg in 30..250) Repo.ponerPeso(ctx, kg)
                         },
-                        suffix = { Text("kg") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = AGUA_FUERTE),
-                        modifier = Modifier.width(120.dp)
+                        Modifier.width(120.dp), color = Col.cian, numerico = true, sufijo = "kg"
                     )
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Hoy hago deporte o hace calor", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Col.tinta)
-                        Text("+0,5 L al objetivo de hoy", fontSize = 13.sp, color = Col.gris)
+                        Text("Deporte o calor ese día", fontSize = 15.sp, color = Col.texto)
+                        Text("+0,5 L al objetivo", fontSize = 12.sp, color = Col.texto2)
                     }
-                    Switch(
-                        checked = Repo.hayDeporte(hoy),
-                        onCheckedChange = { Repo.ponerDeporte(ctx, hoy, it) },
-                        colors = SwitchDefaults.colors(checkedTrackColor = AGUA_FUERTE, checkedThumbColor = Color.White)
-                    )
+                    Interruptor(Repo.hayDeporte(dia), Col.cian) { Repo.ponerDeporte(ctx, dia, it) }
                 }
                 Text(
-                    "Es una cifra orientativa. Si tu médico te ha indicado otra cantidad, sigue la suya.",
-                    fontSize = 12.sp, color = Col.gris
+                    "Cifra orientativa. Si tu médico te ha indicado otra cantidad, sigue la suya.",
+                    fontSize = 12.sp, color = Col.texto3, modifier = Modifier.padding(top = 6.dp)
                 )
-            }
-
-            // --- Medias ---
-            val media7 = remember(v) { Repo.mediaAgua(hoy, 7) }
-            val media30 = remember(v) { Repo.mediaAgua(hoy, 30) }
-            val cumplidos = remember(v) { Repo.diasCumplidos(hoy, 7) }
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Color.White)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text("TUS MEDIAS", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = AGUA_FONDO, letterSpacing = 0.4.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Dato("${litros(media7)} L", "media 7 días", Modifier.weight(1f))
-                    Dato("${litros(media30)} L", "media 30 días", Modifier.weight(1f))
-                    Dato("$cumplidos de 7", "días cumplidos", Modifier.weight(1f))
-                }
-                Grafica7Dias(hoy, v)
-                Text("Las medias cuentan solo los días en que apuntaste agua.", fontSize = 12.sp, color = Col.gris)
             }
             Spacer(Modifier.height(16.dp))
         }
@@ -327,21 +250,21 @@ fun PantallaAgua(volver: () -> Unit) {
 }
 
 @Composable
-private fun Dato(valor: String, texto: String, modifier: Modifier) {
+private fun Dato(valor: String, texto: String, color: Color, modifier: Modifier) {
     Column(
         modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(AGUA_CLARO)
-            .padding(vertical = 12.dp),
+            .background(Col.panel)
+            .border(1.dp, Col.borde, RectangleShape)
+            .padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(valor, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = AGUA_TEXTO)
-        Text(texto, fontSize = 12.sp, color = AGUA_TEXTO)
+        Text(valor, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = color)
+        Etiqueta(texto)
     }
 }
 
 @Composable
-private fun Grafica7Dias(hoy: LocalDate, version: Int) {
+private fun Grafica7Dias(hoy: LocalDate, elegido: LocalDate, version: Int, onElegir: (LocalDate) -> Unit) {
     val dias = remember(version) {
         (6 downTo 0).map { i ->
             val d = hoy.minusDays(i.toLong())
@@ -353,62 +276,36 @@ private fun Grafica7Dias(hoy: LocalDate, version: Int) {
         Modifier
             .fillMaxWidth()
             .height(130.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.Bottom
     ) {
         for ((d, cantidad, objetivo) in dias) {
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(if (cantidad > 0) litros(cantidad) else "", fontSize = 10.sp, color = Col.gris)
+            val cumplido = cantidad > 0 && cantidad >= objetivo
+            val color = if (cumplido) Col.verde else Col.cian
+            Column(
+                Modifier
+                    .weight(1f)
+                    .clickable { onElegir(d) },
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(if (cantidad > 0) litros(cantidad) else "", fontSize = 10.sp, color = Col.texto2)
                 Box(
                     Modifier
                         .padding(top = 2.dp)
                         .fillMaxWidth()
                         .height((90f * cantidad / maximo).dp.coerceAtLeast(3.dp))
-                        .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
-                        .background(if (cantidad >= objetivo && cantidad > 0) Col.verde else Color(0xFF7DD3FC))
+                        .shadow(6.dp, RectangleShape, ambientColor = color, spotColor = color)
+                        .background(color)
+                        .then(if (d == elegido) Modifier.border(2.dp, Col.naranjaClaro, RectangleShape) else Modifier)
                 )
                 Text(
                     NOMBRES_DIAS[d.dayOfWeek.value - 1], fontSize = 12.sp,
-                    fontWeight = if (d == hoy) FontWeight.ExtraBold else FontWeight.Normal,
-                    color = if (d == hoy) AGUA_FONDO else Col.gris,
+                    fontWeight = if (d == elegido) FontWeight.Bold else FontWeight.Normal,
+                    color = if (d == elegido) Col.naranjaClaro else Col.texto2,
                     modifier = Modifier.padding(top = 4.dp)
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun Vaso(fraccion: Float) {
-    val f = fraccion.coerceIn(0f, 1f)
-    Canvas(Modifier.size(width = 84.dp, height = 110.dp)) {
-        val w = size.width
-        val h = size.height
-        val borde = 4.dp.toPx()
-        val arriba = 0.08f
-        val abajo = 0.18f
-        val vaso = Path().apply {
-            moveTo(w * arriba * 0.3f, 0f)
-            lineTo(w * (1 - arriba * 0.3f), 0f)
-            lineTo(w * (1 - abajo), h)
-            lineTo(w * abajo, h)
-            close()
-        }
-        // Agua
-        val nivel = h * (1 - f)
-        val izq = w * arriba * 0.3f + (w * abajo - w * arriba * 0.3f) * (nivel / h)
-        val der = w * (1 - arriba * 0.3f) - (w * (1 - arriba * 0.3f) - w * (1 - abajo)) * (nivel / h)
-        if (f > 0f) {
-            val agua = Path().apply {
-                moveTo(izq, nivel)
-                lineTo(der, nivel)
-                lineTo(w * (1 - abajo), h)
-                lineTo(w * abajo, h)
-                close()
-            }
-            drawPath(agua, Color(0xFF7DD3FC))
-        }
-        drawPath(vaso, AGUA_FUERTE, style = Stroke(borde))
     }
 }
 
@@ -426,7 +323,7 @@ fun cargarImagen(ctx: Context, uriTexto: String, max: Int = 400): ImageBitmap? =
     null
 }
 
-/** La foto del kéfir si la hay; si no, un tarro dibujado. */
+/** La foto del kéfir si la hay; si no, el tarro dibujado. */
 @Composable
 fun ImagenKefir(foto: String?, tam: Dp) {
     val ctx = LocalContext.current
@@ -436,38 +333,11 @@ fun ImagenKefir(foto: String?, tam: Dp) {
             bitmap = imagen, contentDescription = "Foto del kéfir", contentScale = ContentScale.Crop,
             modifier = Modifier
                 .size(tam)
-                .clip(RoundedCornerShape(tam / 3.5f))
+                .clip(cortado(tam / 5))
+                .border(1.dp, Col.crema, cortado(tam / 5))
         )
     } else {
-        Box(
-            Modifier
-                .size(tam)
-                .clip(RoundedCornerShape(tam / 3.5f))
-                .background(KEFIR_FUERTE),
-            contentAlignment = Alignment.Center
-        ) {
-            DibujoTarro(tam * 0.7f)
-        }
-    }
-}
-
-@Composable
-private fun DibujoTarro(tam: Dp) {
-    Canvas(Modifier.size(tam)) {
-        val w = size.width
-        val h = size.height
-        // Tapa
-        drawRoundRect(Color(0xFF3F2E17), Offset(w * 0.28f, h * 0.02f), Size(w * 0.44f, h * 0.14f), CornerRadius(w * 0.04f))
-        // Cristal
-        drawRoundRect(Color(0xFFDCEFF5), Offset(w * 0.18f, h * 0.15f), Size(w * 0.64f, h * 0.83f), CornerRadius(w * 0.12f))
-        // Kéfir
-        drawRoundRect(Color(0xFFFFFBF0), Offset(w * 0.22f, h * 0.36f), Size(w * 0.56f, h * 0.58f), CornerRadius(w * 0.09f))
-        // Granos
-        val grano = Color(0xFFE9D9B5)
-        drawCircle(grano, w * 0.06f, Offset(w * 0.38f, h * 0.55f))
-        drawCircle(grano, w * 0.05f, Offset(w * 0.6f, h * 0.68f))
-        drawCircle(grano, w * 0.045f, Offset(w * 0.45f, h * 0.8f))
-        drawCircle(grano, w * 0.04f, Offset(w * 0.64f, h * 0.48f))
+        CuadroDibujo("kefir", Col.crema, tam)
     }
 }
 
@@ -493,7 +363,8 @@ fun DialogoKefir(onCerrar: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = onCerrar,
-        title = { Text("Kéfir") },
+        shape = cortado(16.dp),
+        title = { Text("KÉFIR", letterSpacing = 3.sp, color = Col.crema) },
         text = {
             Column(
                 Modifier
@@ -505,9 +376,8 @@ fun DialogoKefir(onCerrar: () -> Unit) {
                 ImagenKefir(Repo.kefirFoto, 110.dp)
                 Text(
                     if (Repo.kefirFoto == null) "Poner mi foto" else "Cambiar foto",
-                    color = KEFIR_FUERTE, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                    color = Col.crema, fontWeight = FontWeight.Bold, fontSize = 14.sp,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
                         .clickable { elegirFoto.launch(arrayOf("image/*")) }
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 )
@@ -516,40 +386,29 @@ fun DialogoKefir(onCerrar: () -> Unit) {
                     Text(
                         "Último: " + etiquetaDia(ultimo.toLocalDate()).lowercase(ES) + " a las " + ultimo.format(HORA) +
                             "\nListo " + etiquetaDia(listo.toLocalDate()).lowercase(ES) + " a las " + listo.format(HORA),
-                        textAlign = TextAlign.Center, fontSize = 14.sp, color = Col.tinta
+                        textAlign = TextAlign.Center, fontSize = 14.sp, color = Col.texto
                     )
                 }
-                Text("¿A qué hora lo has hecho?", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Col.tinta)
-                BotonGrande(
-                    hora.format(HORA), Ico.reloj, KEFIR_FUERTE, Modifier.fillMaxWidth(),
-                    colorTexto = KEFIR_TEXTO, fondo = KEFIR_FONDO
-                ) {
-                    TimePickerDialog(ctx, { _, h, m -> hora = LocalTime.of(h, m) }, hora.hour, hora.minute, true).show()
+                Etiqueta("¿A qué hora lo has hecho?", color = Col.crema)
+                BotonNeon(hora.format(HORA), Col.crema, Modifier.fillMaxWidth(), icono = Ico.reloj) {
+                    TimePickerDialog(ctx, android.R.style.Theme_Material_Dialog_Alert, { _, h, m -> hora = LocalTime.of(h, m) }, hora.hour, hora.minute, true).show()
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "Avisarme a las 24 horas", fontSize = 14.sp, color = Col.tinta,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Switch(
-                        checked = Repo.kefirAviso,
-                        onCheckedChange = { Repo.ponerKefirAviso(ctx, it) },
-                        colors = SwitchDefaults.colors(checkedTrackColor = KEFIR_FUERTE, checkedThumbColor = Color.White)
-                    )
+                    Text("Avisarme a las 24 horas", fontSize = 14.sp, color = Col.texto, modifier = Modifier.weight(1f))
+                    Interruptor(Repo.kefirAviso, Col.crema) { Repo.ponerKefirAviso(ctx, it) }
                 }
                 if (historial.isNotEmpty()) {
-                    Text("Últimas veces", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Col.gris)
+                    Etiqueta("Últimas veces")
                     for (h in historial) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 etiquetaDia(h.toLocalDate()) + " · " + h.format(HORA),
-                                fontSize = 14.sp, color = Col.tinta, modifier = Modifier.weight(1f)
+                                fontSize = 14.sp, color = Col.texto, modifier = Modifier.weight(1f)
                             )
                             Icon(
                                 Ico.papelera, contentDescription = "Borrar", tint = Col.rojo,
                                 modifier = Modifier
                                     .size(32.dp)
-                                    .clip(CircleShape)
                                     .clickable { Repo.borrarKefir(ctx, h) }
                                     .padding(7.dp)
                             )
@@ -569,8 +428,8 @@ fun DialogoKefir(onCerrar: () -> Unit) {
                     " a las " + hora.format(HORA) + "." else ""
                 Toast.makeText(ctx, "Apuntado: kéfir a las ${hora.format(HORA)}.$aviso", Toast.LENGTH_LONG).show()
                 onCerrar()
-            }) { Text("Apuntar", fontWeight = FontWeight.Bold) }
+            }) { Text("APUNTAR", fontWeight = FontWeight.Bold, color = Col.crema, letterSpacing = 1.sp) }
         },
-        dismissButton = { TextButton(onClick = onCerrar) { Text("Cerrar") } }
+        dismissButton = { TextButton(onClick = onCerrar) { Text("CERRAR", color = Col.texto2, letterSpacing = 1.sp) } }
     )
 }

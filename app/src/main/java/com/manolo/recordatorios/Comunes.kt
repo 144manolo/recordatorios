@@ -10,6 +10,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,22 +21,38 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
@@ -43,29 +61,42 @@ import java.util.Locale
 
 val ES: Locale = Locale.forLanguageTag("es-ES")
 
+val Chakra = FontFamily(
+    Font(R.font.chakra_regular, FontWeight.Normal),
+    Font(R.font.chakra_medium, FontWeight.Medium),
+    Font(R.font.chakra_semibold, FontWeight.SemiBold),
+    Font(R.font.chakra_bold, FontWeight.Bold)
+)
+
 object Col {
-    val inicio = Color(0xFFBCAD0B)
-    val hoy = Color(0xFF172554)
-    val nuevo = Color(0xFFFE0F0F)
-    val calendario = Color(0xFF5B34D6)
-    val ajustes = Color(0xFF0F766E)
-    val tinta = Color(0xFF18223A)
-    val gris = Color(0xFF5B6478)
-    val azul = Color(0xFF2F5BEA)
-    val azulOscuro = Color(0xFF1E3A8A)
-    val verde = Color(0xFF1E9461)
-    val menta = Color(0xFF7EE2B8)
-    val borde = Color(0xFFC5CBD8)
-    val rojo = Color(0xFFD92D20)
-    val ambar = Color(0xFFFFC24B)
+    val fondo = Color(0xFF0B0710)
+    val panel = Color(0xFF150D1D)
+    val panel2 = Color(0xFF120A18)
+    val barra = Color(0xFF0F0915)
+    val borde = Color(0xFF2A1A33)
+    val bordeMedio = Color(0xFF3A2A45)
+    val texto = Color(0xFFF2E9F7)
+    val texto2 = Color(0xFFB9A8C6)
+    val texto3 = Color(0xFF8E7C9C)
+    val rosa = Color(0xFFFF3EA5)
+    val rosaClaro = Color(0xFFFF7AC2)
+    val naranja = Color(0xFFFF7A1A)
+    val naranjaClaro = Color(0xFFFFA766)
+    val violeta = Color(0xFFA24BFF)
+    val violetaClaro = Color(0xFFC79BFF)
+    val cian = Color(0xFF22D3EE)
+    val cianClaro = Color(0xFF7DE8F7)
+    val verde = Color(0xFF3DFFA2)
+    val rojo = Color(0xFFFF6B6B)
+    val crema = Color(0xFFFFD68C)
 }
 
-data class Estilo(val fondo: Color, val fuerte: Color, val texto: Color)
+data class Estilo(val color: Color, val claro: Color, val dibujo: String)
 
 fun estiloTipo(t: Tipo): Estilo = when (t) {
-    Tipo.DIARIO -> Estilo(Color(0xFFE4ECFF), Color(0xFF2F5BEA), Color(0xFF1B3A9E))
-    Tipo.FIJO -> Estilo(Color(0xFFEEE7FF), Color(0xFF6D45E0), Color(0xFF4A2AB0))
-    Tipo.PUNTUAL -> Estilo(Color(0xFFFFEBDC), Color(0xFFE8650F), Color(0xFF9A420A))
+    Tipo.DIARIO -> Estilo(Col.rosa, Col.rosaClaro, "diario")
+    Tipo.FIJO -> Estilo(Col.violeta, Col.violetaClaro, "fijo")
+    Tipo.PUNTUAL -> Estilo(Col.naranja, Col.naranjaClaro, "puntual")
 }
 
 fun nombreTipo(t: Tipo) = when (t) {
@@ -74,23 +105,15 @@ fun nombreTipo(t: Tipo) = when (t) {
     Tipo.PUNTUAL -> "Puntual"
 }
 
-fun iconoTipo(t: Tipo): ImageVector = when (t) {
-    Tipo.DIARIO -> Ico.sol
-    Tipo.FIJO -> Ico.repetir
-    Tipo.PUNTUAL -> Ico.calendario
-}
+data class Categoria(val nombre: String, val color: Color)
 
-data class Categoria(val nombre: String, val icono: ImageVector, val fondo: Color, val color: Color)
-
-val CATEGORIAS: List<Categoria> by lazy {
-    listOf(
-        Categoria("Casa", Ico.planta, Color(0xFFDDF4E8), Color(0xFF1E9461)),
-        Categoria("Salud", Ico.corazon, Color(0xFFFFE4E6), Color(0xFFC81E4A)),
-        Categoria("Coche", Ico.coche, Color(0xFFFFEBDC), Color(0xFFE8650F)),
-        Categoria("Pagos", Ico.tarjeta, Color(0xFFEEE7FF), Color(0xFF6D45E0)),
-        Categoria("Otra", Ico.campana, Color(0xFFE4ECFF), Color(0xFF2F5BEA))
-    )
-}
+val CATEGORIAS: List<Categoria> = listOf(
+    Categoria("Casa", Col.verde),
+    Categoria("Salud", Col.rosa),
+    Categoria("Coche", Col.naranja),
+    Categoria("Pagos", Col.violeta),
+    Categoria("Otra", Col.rosaClaro)
+)
 
 fun categoria(nombre: String): Categoria =
     CATEGORIAS.find { it.nombre.equals(nombre, ignoreCase = true) } ?: CATEGORIAS.last()
@@ -107,6 +130,10 @@ fun etiquetaDia(d: LocalDate): String {
 
 fun fechaLarga(d: LocalDate): String =
     d.format(DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM", ES)).replaceFirstChar { it.uppercase() }
+
+fun fechaCorta(fecha: String?): String = runCatching {
+    LocalDate.parse(fecha).format(DateTimeFormatter.ofPattern("d MMM yyyy", ES))
+}.getOrDefault("?")
 
 fun nombreArchivo(ctx: Context, uriTexto: String): String {
     return try {
@@ -131,179 +158,326 @@ fun abrirAdjunto(ctx: Context, uriTexto: String) {
     }
 }
 
+fun textoIntervalo(min: Int): String = when {
+    min % 60 == 0 -> "${min / 60} h"
+    min > 60 -> "${min / 60} h ${min % 60} min"
+    else -> "$min min"
+}
+
 fun extrasDe(r: Recordatorio): String {
     val partes = mutableListOf<String>()
+    if (r.intervalo > 0) partes.add("cada " + textoIntervalo(r.intervalo))
     if (r.categoria != "Otra") partes.add(r.categoria)
     if (r.adjuntos.isNotEmpty()) partes.add(if (r.adjuntos.size == 1) "1 adjunto" else "${r.adjuntos.size} adjuntos")
     if (r.voz != null) partes.add("voz")
     return partes.joinToString(" · ")
 }
 
-// ---------- Piezas de la interfaz ----------
+// ======================= PIEZAS =======================
+
+fun cortado(c: Dp = 14.dp) = CutCornerShape(topStart = c, bottomEnd = c)
+
+fun brillo(color: Color, radio: Float = 18f) = Shadow(color = color.copy(alpha = 0.8f), offset = Offset.Zero, blurRadius = radio)
+
+/** Texto en mayúsculas separado, como las etiquetas del boceto. */
+@Composable
+fun Etiqueta(texto: String, modifier: Modifier = Modifier, color: Color = Col.texto2) {
+    Text(
+        texto.uppercase(ES), color = color, fontSize = 12.sp, letterSpacing = 2.sp,
+        fontWeight = FontWeight.Medium, modifier = modifier
+    )
+}
 
 @Composable
-fun Tarjeta(
+fun TextoBrillo(texto: String, color: Color, tam: TextUnit, modifier: Modifier = Modifier, peso: FontWeight = FontWeight.Bold) {
+    Text(
+        texto, color = color, fontSize = tam, fontWeight = peso, modifier = modifier,
+        style = TextStyle(shadow = brillo(color))
+    )
+}
+
+@Composable
+fun Panel(
     modifier: Modifier = Modifier,
+    borde: Color = Col.rosa,
+    corte: Dp = 14.dp,
+    relleno: PaddingValues = PaddingValues(14.dp),
+    onClick: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val forma = cortado(corte)
+    val base = modifier
+        .clip(forma)
+        .background(Col.panel)
+        .border(1.dp, borde.copy(alpha = 0.4f), forma)
+    Column(
+        (if (onClick != null) base.clickable(onClick = onClick) else base).padding(relleno),
+        content = content
+    )
+}
+
+@Composable
+fun FilaPanel(
+    modifier: Modifier = Modifier,
+    borde: Color = Col.borde,
     onClick: (() -> Unit)? = null,
     content: @Composable RowScope.() -> Unit
 ) {
     val base = modifier
         .fillMaxWidth()
-        .clip(RoundedCornerShape(16.dp))
-        .background(Color.White)
+        .background(Col.panel2)
+        .border(1.dp, borde, RectangleShape)
     Row(
-        modifier = (if (onClick != null) base.clickable(onClick = onClick) else base)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+        (if (onClick != null) base.clickable(onClick = onClick) else base).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         content = content
     )
 }
 
+/** Cuadro oscuro con un dibujo dentro. */
 @Composable
-fun CuadroIcono(icono: ImageVector, fondo: Color, color: Color, tam: Dp = 36.dp, redondeo: Dp = 10.dp) {
+fun CuadroDibujo(dibujo: String, color: Color, tam: Dp = 40.dp) {
     Box(
         Modifier
             .size(tam)
-            .clip(RoundedCornerShape(redondeo))
-            .background(fondo),
+            .clip(cortado(tam / 5))
+            .background(color.copy(alpha = 0.10f))
+            .border(1.dp, color.copy(alpha = 0.45f), cortado(tam / 5)),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icono, contentDescription = null, tint = color, modifier = Modifier.size(tam * 0.5f))
+        Dibujo(dibujo, tam * 0.72f)
     }
 }
 
 @Composable
-fun CirculoCheck(hecho: Boolean, onClick: () -> Unit) {
+fun BotonCuadro(icono: ImageVector, descripcion: String, color: Color = Col.rosa, onClick: () -> Unit) {
     Box(
         Modifier
             .size(44.dp)
-            .clip(CircleShape)
+            .border(1.dp, color.copy(alpha = 0.55f), RectangleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        if (hecho) {
-            Box(
-                Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(Col.verde),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Ico.check, contentDescription = "Hecho", tint = Color.White, modifier = Modifier.size(16.dp))
-            }
-        } else {
-            Box(
-                Modifier
-                    .size(28.dp)
-                    .border(2.dp, Col.borde, CircleShape)
-            )
-        }
+        Icon(icono, contentDescription = descripcion, tint = Col.texto, modifier = Modifier.size(20.dp))
     }
 }
 
 @Composable
-fun BotonBlanco(icono: ImageVector, descripcion: String, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .size(44.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color.White)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(icono, contentDescription = descripcion, tint = Col.tinta, modifier = Modifier.size(22.dp))
-    }
-}
-
-@Composable
-fun Cabecera(titulo: String, onAtras: (() -> Unit)?, iconoAtras: ImageVector = Ico.atras, extra: @Composable () -> Unit = {}) {
+fun Cabecera(
+    titulo: String,
+    onAtras: (() -> Unit)?,
+    iconoAtras: ImageVector = Ico.atras,
+    color: Color = Col.rosa,
+    extra: @Composable () -> Unit = {}
+) {
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp, top = 16.dp),
+            .padding(start = 20.dp, end = 20.dp, top = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        if (onAtras != null) BotonBlanco(iconoAtras, "Volver", onAtras)
+        if (onAtras != null) BotonCuadro(iconoAtras, "Volver", color, onAtras)
         Text(
-            titulo, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold,
-            modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis
+            titulo.uppercase(ES), color = Col.texto, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+            letterSpacing = 3.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            style = TextStyle(shadow = brillo(color, 14f)),
+            modifier = Modifier.weight(1f)
         )
         extra()
     }
 }
 
+/** Botón de neón: relleno (principal) o solo con borde. */
 @Composable
-fun Etiqueta(texto: String, color: Color = Color.White) {
-    Text(
-        texto.uppercase(ES), color = color, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
-        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 8.dp)
-    )
-}
-
-@Composable
-fun Insignia(texto: String, fondo: Color, color: Color) {
-    Text(
-        texto, color = color, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-        modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(fondo)
-            .padding(horizontal = 8.dp, vertical = 4.dp)
-    )
-}
-
-/** Una fila con un aviso: icono de su categoría, título, detalle y el check. */
-@Composable
-fun FilaOcurrencia(o: Ocurrencia, detalle: String, onClick: () -> Unit, onCheck: (() -> Unit)?) {
-    val hecho = Repo.estaHecho(o.clave)
-    val cat = categoria(o.rec.categoria)
-    Tarjeta(modifier = Modifier.alpha(if (hecho) 0.72f else 1f), onClick = onClick) {
-        CuadroIcono(cat.icono, cat.fondo, cat.color)
-        Column(Modifier.weight(1f)) {
-            Text(
-                o.rec.titulo, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Col.tinta,
-                textDecoration = if (hecho) TextDecoration.LineThrough else null,
-                maxLines = 2, overflow = TextOverflow.Ellipsis
-            )
-            Text(detalle, fontSize = 13.sp, color = Col.gris, maxLines = 1, overflow = TextOverflow.Ellipsis)
+fun BotonNeon(
+    texto: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+    relleno: Boolean = false,
+    icono: ImageVector? = null,
+    alto: Dp = 48.dp,
+    activo: Boolean = true,
+    onClick: () -> Unit
+) {
+    val c = if (activo) color else Col.texto3
+    val base = modifier
+        .height(alto)
+        .then(if (relleno && activo) Modifier.shadow(12.dp, RectangleShape, ambientColor = c, spotColor = c) else Modifier)
+        .background(if (relleno) c else c.copy(alpha = 0.08f))
+        .border(1.dp, c, RectangleShape)
+    Row(
+        (if (activo) base.clickable(onClick = onClick) else base).padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (icono != null) {
+            Icon(icono, contentDescription = null, tint = if (relleno) Col.fondo else c, modifier = Modifier.size(18.dp))
+            Box(Modifier.width(8.dp))
         }
-        if (o.rec.tipo == Tipo.PUNTUAL) {
-            val e = estiloTipo(Tipo.PUNTUAL)
-            Insignia("Puntual", e.fondo, e.texto)
-        }
-        if (onCheck != null) CirculoCheck(hecho, onCheck)
+        Text(
+            texto.uppercase(ES), color = if (relleno) Col.fondo else c, fontSize = 14.sp,
+            fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
-/** Siete puntos: verde hecho, rojo no hecho, gris no tocaba. El último es hoy. */
+/** Opción seleccionable (chip). */
+@Composable
+fun Opcion(texto: String, seleccionada: Boolean, color: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Text(
+        texto, color = if (seleccionada) color else Col.texto2, fontSize = 14.sp,
+        fontWeight = if (seleccionada) FontWeight.Bold else FontWeight.Medium,
+        textAlign = TextAlign.Center, maxLines = 1,
+        modifier = modifier
+            .background(if (seleccionada) color.copy(alpha = 0.15f) else Color.Transparent)
+            .border(1.dp, if (seleccionada) color else Col.bordeMedio, RectangleShape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+    )
+}
+
+@Composable
+fun Interruptor(activo: Boolean, color: Color = Col.rosa, onCambio: (Boolean) -> Unit) {
+    Switch(
+        checked = activo, onCheckedChange = onCambio,
+        colors = SwitchDefaults.colors(
+            checkedThumbColor = color,
+            checkedTrackColor = color.copy(alpha = 0.3f),
+            checkedBorderColor = color,
+            uncheckedThumbColor = Col.texto3,
+            uncheckedTrackColor = Col.panel,
+            uncheckedBorderColor = Col.bordeMedio
+        )
+    )
+}
+
+@Composable
+fun CampoTexto(
+    valor: String,
+    onCambio: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    pista: String = "",
+    color: Color = Col.rosa,
+    numerico: Boolean = false,
+    unaLinea: Boolean = true,
+    sufijo: String? = null
+) {
+    OutlinedTextField(
+        value = valor, onValueChange = onCambio,
+        placeholder = if (pista.isNotEmpty()) ({ Text(pista, color = Col.texto3) }) else null,
+        suffix = if (sufijo != null) ({ Text(sufijo, color = Col.texto2) }) else null,
+        singleLine = unaLinea,
+        shape = RectangleShape,
+        keyboardOptions = if (numerico) KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default,
+        textStyle = TextStyle(fontFamily = Chakra, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Col.texto),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = Col.panel,
+            unfocusedContainerColor = Col.panel,
+            focusedBorderColor = color,
+            unfocusedBorderColor = color.copy(alpha = 0.5f),
+            cursorColor = color,
+            focusedTextColor = Col.texto,
+            unfocusedTextColor = Col.texto
+        ),
+        modifier = modifier
+    )
+}
+
+/** Rombo para marcar hecho / no hecho. */
+@Composable
+fun CirculoCheck(hecho: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(44.dp)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            Modifier
+                .size(20.dp)
+                .rotate(45f)
+                .then(if (hecho) Modifier.shadow(8.dp, RectangleShape, ambientColor = Col.verde, spotColor = Col.verde) else Modifier)
+                .background(if (hecho) Col.verde else Color.Transparent)
+                .border(2.dp, if (hecho) Col.verde else Color(0xFF5A4566), RectangleShape)
+        )
+        if (hecho) Icon(Ico.check, contentDescription = "Hecho", tint = Col.fondo, modifier = Modifier.size(13.dp))
+    }
+}
+
+@Composable
+fun Insignia(texto: String, color: Color) {
+    Text(
+        texto.uppercase(ES), color = color, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
+        modifier = Modifier
+            .border(1.dp, color.copy(alpha = 0.6f), RectangleShape)
+            .padding(horizontal = 6.dp, vertical = 3.dp)
+    )
+}
+
+/** Fila de un aviso: hora, dibujo de la categoría, título, detalle y rombo. */
+@Composable
+fun FilaOcurrencia(o: Ocurrencia, detalle: String, onClick: () -> Unit, onCheck: (() -> Unit)?) {
+    val hecho = Repo.estaHecho(o.clave)
+    val e = estiloTipo(o.rec.tipo)
+    val cat = categoria(o.rec.categoria)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .alpha(if (hecho) 0.6f else 1f)
+            .background(Col.panel2)
+            .drawBehind { drawRect(e.color, size = Size(3.dp.toPx(), size.height)) }
+            .clickable(onClick = onClick)
+            .padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(
+            o.hora, color = e.claro, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+            style = TextStyle(shadow = brillo(e.color, 10f)), modifier = Modifier.width(54.dp)
+        )
+        CuadroDibujo(cat.nombre, cat.color, 34.dp)
+        Column(Modifier.weight(1f)) {
+            Text(
+                o.rec.titulo, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Col.texto,
+                textDecoration = if (hecho) TextDecoration.LineThrough else null,
+                maxLines = 2, overflow = TextOverflow.Ellipsis
+            )
+            if (detalle.isNotBlank()) Text(detalle, fontSize = 12.sp, color = Col.texto2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (onCheck != null) CirculoCheck(hecho, onCheck) else Box(Modifier.width(8.dp))
+    }
+}
+
+/** Siete rombos: verde hecho, rojo no hecho, gris no tocaba. El último es hoy. */
 @Composable
 fun UltimosDias(r: Recordatorio) {
     val hoy = LocalDate.now()
     Row(
         Modifier.padding(top = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         for (i in 6 downTo 0) {
             val d = hoy.minusDays(i.toLong())
             val color = when (Repo.estadoDia(r, d)) {
-                null -> Color(0xFFE0E0E0)
+                null -> Col.bordeMedio
                 true -> Col.verde
-                false -> if (i == 0) Col.ambar else Col.rojo
+                false -> if (i == 0) Col.naranja else Col.rojo
             }
             Box(
                 Modifier
-                    .size(12.dp)
-                    .clip(CircleShape)
+                    .size(9.dp)
+                    .rotate(45f)
                     .background(color)
             )
         }
-        Text("  últimos 7 días", fontSize = 12.sp, color = Col.gris)
+        Text("  7 días", fontSize = 11.sp, color = Col.texto3)
     }
 }
 
-enum class Pantalla { INICIO, HOY, CALENDARIO, AJUSTES, LISTA, AGUA }
+enum class Pantalla { INICIO, HOY, CALENDARIO, AJUSTES, LISTA, AGUA, VOZ }
 
 @Composable
 fun BarraNav(actual: Pantalla, ir: (Pantalla) -> Unit, nuevo: () -> Unit) {
@@ -311,12 +485,12 @@ fun BarraNav(actual: Pantalla, ir: (Pantalla) -> Unit, nuevo: () -> Unit) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .background(Color.White)
+                .background(Col.barra)
+                .drawBehind { drawRect(Col.rosa.copy(alpha = 0.45f), size = Size(size.width, 1.dp.toPx())) }
                 .navigationBarsPadding()
-                .height(68.dp)
-                .padding(top = 8.dp),
+                .height(66.dp),
             horizontalArrangement = Arrangement.SpaceAround,
-            verticalAlignment = Alignment.Top
+            verticalAlignment = Alignment.CenterVertically
         ) {
             ItemNav(Ico.inicio, "Inicio", actual == Pantalla.INICIO) { ir(Pantalla.INICIO) }
             ItemNav(Ico.hoy, "Hoy", actual == Pantalla.HOY) { ir(Pantalla.HOY) }
@@ -327,61 +501,38 @@ fun BarraNav(actual: Pantalla, ir: (Pantalla) -> Unit, nuevo: () -> Unit) {
         Box(
             Modifier
                 .align(Alignment.TopCenter)
-                .offset(y = (-24).dp)
-                .size(60.dp)
-                .shadow(8.dp, RoundedCornerShape(20.dp))
-                .clip(RoundedCornerShape(20.dp))
-                .background(Col.azul)
+                .offset(y = (-22).dp)
+                .size(58.dp)
                 .clickable(onClick = nuevo),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Ico.mas, contentDescription = "Nuevo recordatorio", tint = Color.White, modifier = Modifier.size(30.dp))
+            Box(
+                Modifier
+                    .size(42.dp)
+                    .rotate(45f)
+                    .shadow(14.dp, RectangleShape, ambientColor = Col.rosa, spotColor = Col.rosa)
+                    .background(Col.rosa)
+            )
+            Icon(Ico.mas, contentDescription = "Nuevo recordatorio", tint = Col.fondo, modifier = Modifier.size(26.dp))
         }
     }
 }
 
 @Composable
 private fun ItemNav(icono: ImageVector, texto: String, activo: Boolean, onClick: () -> Unit) {
-    val color = if (activo) Col.azulOscuro else Col.gris
+    val color = if (activo) Col.rosa else Col.texto3
     Column(
         Modifier
-            .width(72.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .width(76.dp)
             .clickable(onClick = onClick)
-            .padding(vertical = 2.dp),
+            .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-        Icon(icono, contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
-        Text(texto, fontSize = 12.sp, color = color, fontWeight = if (activo) FontWeight.Bold else FontWeight.SemiBold)
-    }
-}
-
-/** Botón blanco grande con icono y texto. */
-@Composable
-fun BotonGrande(
-    texto: String,
-    icono: ImageVector?,
-    colorIcono: Color,
-    modifier: Modifier = Modifier,
-    colorTexto: Color = Col.tinta,
-    fondo: Color = Color.White,
-    onClick: () -> Unit
-) {
-    Row(
-        modifier
-            .height(50.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(fondo)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (icono != null) {
-            Icon(icono, contentDescription = null, tint = colorIcono, modifier = Modifier.size(20.dp))
-            Box(Modifier.width(8.dp))
-        }
-        Text(texto, color = colorTexto, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Icon(icono, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
+        Text(
+            texto.uppercase(ES), fontSize = 10.sp, color = color, letterSpacing = 1.sp,
+            fontWeight = if (activo) FontWeight.Bold else FontWeight.Medium
+        )
     }
 }

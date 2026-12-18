@@ -1,7 +1,7 @@
 package com.manolo.recordatorios
 
-import android.app.AlarmManager
 import android.app.Activity
+import android.app.AlarmManager
 import android.content.Context
 import android.content.Intent
 import android.media.RingtoneManager
@@ -13,6 +13,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,14 +30,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchColors
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,12 +44,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
@@ -59,10 +59,7 @@ import kotlinx.coroutines.delay
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.format.TextStyle
-
-private val verdeSwitch: SwitchColors
-    @Composable get() = SwitchDefaults.colors(checkedTrackColor = Col.verde, checkedThumbColor = Color.White)
+import java.time.format.TextStyle as EstiloFecha
 
 // ======================= HOY =======================
 
@@ -74,23 +71,23 @@ fun PantallaHoy(ir: (Pantalla) -> Unit, editar: (Recordatorio) -> Unit, nuevo: (
     var dia by remember { mutableStateOf(hoy) }
     val lunes = hoy.with(DayOfWeek.MONDAY)
     val ocs = remember(v, dia) { Repo.ocurrenciasDe(dia) }
-    val racha = remember(v, hoy) { Repo.racha(hoy) }
 
     Column(
         Modifier
             .fillMaxSize()
-            .background(Col.hoy)
             .statusBarsPadding()
     ) {
-        Cabecera(if (dia == hoy) "Hoy" else etiquetaDia(dia), onAtras = { ir(Pantalla.INICIO) })
+        Cabecera(if (dia == hoy) "Hoy" else etiquetaDia(dia), onAtras = { ir(Pantalla.INICIO) }) {
+            Dibujo("hoy", 36.dp)
+        }
 
         Row(
             Modifier
-                .padding(start = 20.dp, end = 20.dp, top = 18.dp)
+                .padding(start = 20.dp, end = 20.dp, top = 16.dp)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(Color.White)
-                .padding(horizontal = 6.dp, vertical = 10.dp)
+                .background(Col.panel)
+                .border(1.dp, Col.rosa.copy(alpha = 0.35f), RectangleShape)
+                .padding(horizontal = 4.dp, vertical = 8.dp)
         ) {
             for (i in 0..6) {
                 val d = lunes.plusDays(i.toLong())
@@ -100,28 +97,28 @@ fun PantallaHoy(ir: (Pantalla) -> Unit, editar: (Recordatorio) -> Unit, nuevo: (
                     delDia.isEmpty() -> Color.Transparent
                     delDia.all { Repo.estaHecho(it.clave) } -> Col.verde
                     d.isBefore(hoy) -> Col.rojo
-                    d == hoy -> Col.ambar
-                    else -> Color(0xFFC5CBD8)
+                    d == hoy -> Col.naranja
+                    else -> Col.bordeMedio
                 }
                 Column(
                     Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(if (sel) Col.azulOscuro else Color.Transparent)
+                        .background(if (sel) Col.rosa.copy(alpha = 0.16f) else Color.Transparent)
+                        .border(1.dp, if (sel) Col.rosa else Color.Transparent, RectangleShape)
                         .clickable { dia = d }
                         .padding(vertical = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text(NOMBRES_DIAS[i], fontSize = 12.sp, color = if (sel) Color.White else Col.gris)
+                    Text(NOMBRES_DIAS[i], fontSize = 11.sp, color = if (sel) Col.rosaClaro else Col.texto3, letterSpacing = 1.sp)
                     Text(
-                        d.dayOfMonth.toString(), fontSize = 15.sp, fontWeight = FontWeight.Bold,
-                        color = if (sel) Color.White else Col.tinta
+                        d.dayOfMonth.toString(), fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                        color = Col.texto, style = if (sel) TextStyle(shadow = brillo(Col.rosa, 12f)) else TextStyle.Default
                     )
                     Box(
                         Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
+                            .size(7.dp)
+                            .rotate(45f)
                             .background(punto)
                     )
                 }
@@ -132,29 +129,40 @@ fun PantallaHoy(ir: (Pantalla) -> Unit, editar: (Recordatorio) -> Unit, nuevo: (
             Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
         ) {
             if (ocs.isEmpty()) {
-                Text(
-                    "No hay recordatorios este día.\nPulsa + para crear uno.",
-                    color = Color.White, fontSize = 15.sp,
-                    modifier = Modifier.padding(20.dp)
-                )
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 40.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Dibujo("diario", 80.dp)
+                    Text(
+                        "Nada este día.\nPulsa + para crear un recordatorio.", color = Col.texto2, fontSize = 15.sp,
+                        textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp)
+                    )
+                }
             }
             val grupos = listOf(
-                "Mañana" to ocs.filter { it.hora < "14:00" },
-                "Tarde" to ocs.filter { it.hora >= "14:00" && it.hora < "20:00" },
-                "Noche" to ocs.filter { it.hora >= "20:00" }
+                Triple("Mañana", "diario", ocs.filter { it.hora < "14:00" }),
+                Triple("Tarde", "puntual", ocs.filter { it.hora >= "14:00" && it.hora < "20:00" }),
+                Triple("Noche", "fijo", ocs.filter { it.hora >= "20:00" })
             )
-            for ((nombre, lista) in grupos) {
+            for ((nombre, dibujo, lista) in grupos) {
                 if (lista.isEmpty()) continue
-                Etiqueta(nombre)
-                Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.padding(top = 18.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Dibujo(dibujo, 20.dp)
+                    Etiqueta(nombre, Modifier.padding(start = 8.dp))
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (o in lista) {
                         val hecho = Repo.estaHecho(o.clave)
                         val extra = if (hecho) "hecho" else listOf(Repo.describirDias(o.rec), extrasDe(o.rec))
                             .filter { it.isNotBlank() }.joinToString(" · ")
                         FilaOcurrencia(
-                            o, o.hora + " · " + extra,
+                            o, extra,
                             onClick = { editar(o.rec) },
                             onCheck = if (!dia.isAfter(hoy)) ({ Repo.marcar(ctx, o.clave, !hecho) }) else null
                         )
@@ -168,19 +176,23 @@ fun PantallaHoy(ir: (Pantalla) -> Unit, editar: (Recordatorio) -> Unit, nuevo: (
             val pendientes = ocs.count { !Repo.estaHecho(it.clave) }
             Row(
                 Modifier
-                    .padding(start = 20.dp, end = 20.dp, bottom = 34.dp)
+                    .padding(start = 20.dp, end = 20.dp, bottom = 32.dp)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Col.tinta)
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                    .background(Col.panel)
+                    .border(1.dp, (if (pendientes == 0) Col.verde else Col.naranja).copy(alpha = 0.6f), RectangleShape)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Icon(Ico.fuego, contentDescription = null, tint = Col.menta, modifier = Modifier.size(22.dp))
+                AnilloNeon(
+                    (ocs.size - pendientes).toFloat() / ocs.size, 40.dp,
+                    listOf(Col.verde, Col.cian), Col.borde, grosor = 4.dp
+                ) {}
                 Text(
-                    if (pendientes == 0) "¡Día completado! Llevas $racha días seguidos."
-                    else "Te quedan $pendientes para completar el día y mantener tu racha de $racha días.",
-                    color = Color.White, fontSize = 14.sp
+                    if (pendientes == 0) "¡Día completado! Todo hecho."
+                    else if (pendientes == 1) "Te queda 1 aviso para completar el día."
+                    else "Te quedan $pendientes avisos para completar el día.",
+                    color = Col.texto, fontSize = 14.sp
                 )
             }
         }
@@ -201,15 +213,13 @@ fun PantallaCalendario(ir: (Pantalla) -> Unit, editar: (Recordatorio) -> Unit, n
     Column(
         Modifier
             .fillMaxSize()
-            .background(Col.calendario)
             .statusBarsPadding()
     ) {
-        Cabecera("Calendario", onAtras = { ir(Pantalla.INICIO) }) {
+        Cabecera("Calendario", onAtras = { ir(Pantalla.INICIO) }, color = Col.violeta) {
             Text(
-                "Hoy", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                "HOY", color = Col.violetaClaro, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color.White.copy(alpha = 0.18f))
+                    .border(1.dp, Col.violeta, RectangleShape)
                     .clickable {
                         mes = YearMonth.now()
                         sel = hoy
@@ -221,30 +231,26 @@ fun PantallaCalendario(ir: (Pantalla) -> Unit, editar: (Recordatorio) -> Unit, n
             Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
         ) {
-            Column(
+            Panel(
                 Modifier
-                    .padding(start = 20.dp, end = 20.dp, top = 18.dp)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(Color.White)
-                    .padding(12.dp)
+                    .padding(top = 16.dp)
+                    .fillMaxWidth(), borde = Col.violeta, relleno = androidx.compose.foundation.layout.PaddingValues(10.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 10.dp)) {
-                    BotonMes(Ico.atras, "Mes anterior") { mes = mes.minusMonths(1) }
+                    BotonCuadro(Ico.atras, "Mes anterior", Col.violeta) { mes = mes.minusMonths(1) }
                     Text(
-                        mes.month.getDisplayName(TextStyle.FULL_STANDALONE, ES).replaceFirstChar { it.uppercase() } + " " + mes.year,
-                        fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Col.tinta,
-                        textAlign = TextAlign.Center, modifier = Modifier.weight(1f)
+                        mes.month.getDisplayName(EstiloFecha.FULL_STANDALONE, ES).uppercase(ES) + " " + mes.year,
+                        fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Col.texto, letterSpacing = 2.sp,
+                        textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
+                        style = TextStyle(shadow = brillo(Col.violeta, 12f))
                     )
-                    BotonMes(Ico.adelante, "Mes siguiente") { mes = mes.plusMonths(1) }
+                    BotonCuadro(Ico.adelante, "Mes siguiente", Col.violeta) { mes = mes.plusMonths(1) }
                 }
                 Row(Modifier.padding(bottom = 6.dp)) {
                     for (n in NOMBRES_DIAS) {
-                        Text(
-                            n, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Col.gris,
-                            textAlign = TextAlign.Center, modifier = Modifier.weight(1f)
-                        )
+                        Text(n, fontSize = 12.sp, color = Col.texto3, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
                     }
                 }
                 val vacios = mes.atDay(1).dayOfWeek.value - 1
@@ -269,85 +275,66 @@ fun PantallaCalendario(ir: (Pantalla) -> Unit, editar: (Recordatorio) -> Unit, n
                 }
             }
 
-            Text(
-                fechaLarga(sel), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 10.dp)
-            )
+            Etiqueta(fechaLarga(sel), Modifier.padding(top = 18.dp, bottom = 10.dp), Col.violetaClaro)
             val ocs = remember(v, sel) { Repo.ocurrenciasDe(sel) }
-            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (ocs.isEmpty()) Text("Nada este día.", color = Color.White, fontSize = 14.sp)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (ocs.isEmpty()) Text("Nada este día.", color = Col.texto2, fontSize = 14.sp)
                 for (o in ocs) {
                     val hecho = Repo.estaHecho(o.clave)
-                    val extra = extrasDe(o.rec)
                     FilaOcurrencia(
-                        o, o.hora + " · " + Repo.describirDias(o.rec) + (if (extra.isNotEmpty()) " · $extra" else ""),
+                        o, listOf(Repo.describirDias(o.rec), extrasDe(o.rec)).filter { it.isNotBlank() }.joinToString(" · "),
                         onClick = { editar(o.rec) },
                         onCheck = if (!sel.isAfter(hoy)) ({ Repo.marcar(ctx, o.clave, !hecho) }) else null
                     )
                 }
             }
-            Spacer(Modifier.height(40.dp))
+            Spacer(Modifier.height(44.dp))
         }
         BarraNav(Pantalla.CALENDARIO, ir, nuevo)
     }
 }
 
 @Composable
-private fun BotonMes(icono: ImageVector, desc: String, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .size(36.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFFF1ECFF))
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(icono, contentDescription = desc, tint = Color(0xFF4A2AB0), modifier = Modifier.size(18.dp))
-    }
-}
-
-@Composable
 private fun RowScope.CeldaDia(d: LocalDate, seleccionado: Boolean, esHoy: Boolean, version: Int, onClick: () -> Unit) {
     val colores = remember(version, d) {
-        Repo.ocurrenciasDe(d).map { categoria(it.rec.categoria).color }.distinct().take(3)
+        Repo.ocurrenciasDe(d).map { estiloTipo(it.rec.tipo).color }.distinct().take(3)
     }
     Column(
         Modifier
             .weight(1f)
             .height(46.dp)
-            .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
         Box(
             Modifier
-                .size(width = 32.dp, height = 26.dp)
-                .clip(RoundedCornerShape(9.dp))
+                .size(width = 34.dp, height = 26.dp)
                 .background(
                     when {
-                        seleccionado -> Col.calendario
-                        esHoy -> Color(0xFFF1ECFF)
+                        seleccionado -> Col.violeta.copy(alpha = 0.3f)
                         else -> Color.Transparent
                     }
-                ),
+                )
+                .border(1.dp, if (seleccionado) Col.violeta else if (esHoy) Col.rosa else Color.Transparent, RectangleShape),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 d.dayOfMonth.toString(), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                color = when {
-                    seleccionado -> Color.White
-                    esHoy -> Color(0xFF4A2AB0)
-                    else -> Col.tinta
-                }
+                color = if (esHoy) Col.rosaClaro else Col.texto
             )
         }
-        Row(Modifier.padding(top = 3.dp).height(5.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(
+            Modifier
+                .padding(top = 4.dp)
+                .height(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
             for (c in colores) {
                 Box(
                     Modifier
                         .size(5.dp)
-                        .clip(CircleShape)
+                        .rotate(45f)
                         .background(c)
                 )
             }
@@ -374,49 +361,66 @@ fun PantallaLista(tipo: Tipo, volver: () -> Unit, editar: (Recordatorio) -> Unit
     Column(
         Modifier
             .fillMaxSize()
-            .background(e.fuerte)
             .statusBarsPadding()
     ) {
-        Cabecera(titulo, onAtras = volver)
+        Cabecera(titulo, onAtras = volver, color = e.color) { Dibujo(e.dibujo, 38.dp) }
         Column(
             Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             if (lista.isEmpty()) {
-                Text("Todavía no tienes recordatorios de este tipo.", color = Color.White, fontSize = 15.sp)
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 40.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Dibujo(e.dibujo, 90.dp)
+                    Text(
+                        "Todavía no tienes recordatorios de este tipo.", color = Col.texto2, fontSize = 15.sp,
+                        textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp)
+                    )
+                }
             }
             for (r in lista) {
                 val cat = categoria(r.categoria)
-                Tarjeta(onClick = { editar(r) }) {
-                    CuadroIcono(cat.icono, cat.fondo, cat.color)
-                    Column(Modifier.weight(1f)) {
-                        Text(r.titulo, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = if (r.activo) Col.tinta else Col.gris)
-                        Text(Repo.describir(r), fontSize = 13.sp, color = Col.gris)
-                        val extra = extrasDe(r)
-                        if (extra.isNotEmpty()) Text(extra, fontSize = 12.sp, color = cat.color, fontWeight = FontWeight.SemiBold)
-                        if (tipo != Tipo.PUNTUAL) UltimosDias(r)
+                Panel(Modifier.fillMaxWidth(), borde = if (r.activo) e.color else Col.bordeMedio, corte = 12.dp, onClick = { editar(r) }) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        CuadroDibujo(cat.nombre, cat.color, 46.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                r.titulo, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                                color = if (r.activo) Col.texto else Col.texto3, maxLines = 2, overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                if (r.intervalo > 0) Repo.describirDias(r) + " · cada " + textoIntervalo(r.intervalo) + " de " + r.desde + " a " + r.hasta
+                                else Repo.describir(r),
+                                fontSize = 13.sp, color = e.claro
+                            )
+                            val extra = listOfNotNull(
+                                r.fin?.let { "hasta el " + fechaCorta(it) },
+                                extrasDe(r).takeIf { it.isNotBlank() && r.intervalo == 0 }
+                            ).joinToString(" · ")
+                            if (extra.isNotEmpty()) Text(extra, fontSize = 12.sp, color = Col.texto2)
+                            if (tipo != Tipo.PUNTUAL) UltimosDias(r)
+                        }
+                        Interruptor(r.activo, e.color) { Repo.guardar(ctx, r.copy(activo = it)) }
                     }
-                    Switch(
-                        checked = r.activo,
-                        onCheckedChange = { Repo.guardar(ctx, r.copy(activo = it)) },
-                        colors = verdeSwitch
-                    )
                 }
             }
             Spacer(Modifier.height(12.dp))
         }
-        BotonGrande(
-            "Nuevo recordatorio ${nombreTipo(tipo).lowercase(ES)}", Ico.mas, e.fuerte,
-            modifier = Modifier
+        BotonNeon(
+            "Nuevo " + nombreTipo(tipo).lowercase(ES), e.color,
+            Modifier
                 .navigationBarsPadding()
                 .padding(start = 20.dp, end = 20.dp, bottom = 16.dp)
                 .fillMaxWidth(),
-            colorTexto = e.texto,
-            onClick = nuevo
+            relleno = true, icono = Ico.mas, alto = 54.dp, onClick = nuevo
         )
     }
 }
@@ -439,7 +443,10 @@ fun PantallaAjustes(ir: (Pantalla) -> Unit, nuevo: () -> Unit) {
     val ctx = LocalContext.current
     val v = Repo.version
     val a = Repo.ajustes
+    var nombre by remember { mutableStateOf(Repo.usuario) }
     var refresco by remember { mutableIntStateOf(0) }
+    var renombrando by remember { mutableStateOf<VozGuardada?>(null) }
+    var borrando by remember { mutableStateOf<VozGuardada?>(null) }
     LaunchedEffect(Unit) {
         while (true) {
             delay(1500)
@@ -482,177 +489,283 @@ fun PantallaAjustes(ir: (Pantalla) -> Unit, nuevo: () -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
-            .background(Col.ajustes)
             .statusBarsPadding()
     ) {
-        Cabecera("Ajustes", onAtras = { ir(Pantalla.INICIO) })
+        Cabecera("Ajustes", onAtras = { ir(Pantalla.INICIO) }) { Dibujo("ajustes", 36.dp) }
         Column(
             Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Spacer(Modifier.height(6.dp))
-            Bloque("Que los avisos lleguen") {
-                FilaPermiso("Notificaciones", notifOk) {
+            // --- Nombre ---
+            Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Dibujo("usuario", 22.dp)
+                Etiqueta("Tu nombre · sale en el saludo", Modifier.padding(start = 8.dp))
+            }
+            CampoTexto(
+                nombre, { nombre = it.take(30); Repo.ponerUsuario(ctx, nombre) },
+                Modifier.fillMaxWidth(), pista = "Escribe tu nombre"
+            )
+
+            // --- Mis voces ---
+            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Dibujo("voz", 22.dp)
+                Etiqueta("Mis voces", Modifier
+                    .padding(start = 8.dp)
+                    .weight(1f))
+                BotonGrabarVoz("Mi voz", alGuardar = {}) { abrir ->
+                    Text(
+                        "+ GRABAR NUEVA", color = Col.rosaClaro, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
+                        modifier = Modifier
+                            .clickable(onClick = abrir)
+                            .padding(vertical = 6.dp, horizontal = 4.dp)
+                    )
+                }
+            }
+            Panel(Modifier.fillMaxWidth(), borde = Col.violeta, relleno = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
+                if (Repo.voces.isEmpty()) {
+                    Text(
+                        "Aún no tienes voces. Graba una aquí o desde un recordatorio y podrás usarla en varios.",
+                        color = Col.texto2, fontSize = 13.sp, modifier = Modifier.padding(vertical = 10.dp)
+                    )
+                }
+                for ((i, voz) in Repo.voces.withIndex()) {
+                    val usos = Repo.usosDeVoz(voz.ruta)
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            Modifier
+                                .size(38.dp)
+                                .border(1.dp, Col.violeta, RectangleShape)
+                                .clickable { Sonido.escucharArchivo(voz.ruta) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Ico.play, contentDescription = "Escuchar", tint = Col.violeta, modifier = Modifier.size(14.dp))
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(voz.nombre, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Col.texto, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                "${(voz.ms + 500) / 1000} s · " + when (usos) {
+                                    0 -> "sin usar"
+                                    1 -> "en 1 recordatorio"
+                                    else -> "en $usos recordatorios"
+                                },
+                                fontSize = 12.sp, color = Col.texto2
+                            )
+                        }
+                        Icon(
+                            Ico.lapiz, contentDescription = "Renombrar", tint = Col.texto2,
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clickable { renombrando = voz }
+                                .padding(8.dp)
+                        )
+                        Icon(
+                            Ico.papelera, contentDescription = "Borrar", tint = Col.rojo,
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clickable { borrando = voz }
+                                .padding(8.dp)
+                        )
+                    }
+                    if (i < Repo.voces.size - 1) Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(Col.borde)
+                    )
+                }
+            }
+
+            // --- Avisos ---
+            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Dibujo("Otra", 22.dp)
+                Etiqueta("Que los avisos lleguen", Modifier.padding(start = 8.dp))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Semaforo("Notific.", notifOk, Modifier.weight(1f)) {
                     abrirAjuste(ctx, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName))
                 }
-                FilaPermiso("Alarmas exactas", exactasOk) {
+                Semaforo("Alarmas", exactasOk, Modifier.weight(1f)) {
                     if (Build.VERSION.SDK_INT >= 31) {
                         abrirAjuste(ctx, Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${ctx.packageName}")))
                     }
                 }
-                FilaPermiso("Sin ahorro de batería", bateriaOk) {
+                Semaforo("Batería", bateriaOk, Modifier.weight(1f)) {
                     abrirAjuste(ctx, Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}")))
                 }
-                Text(
-                    "En Xiaomi/Redmi activa también el inicio automático →",
-                    fontSize = 13.sp, color = Col.ajustes, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable {
-                            abrirAjuste(ctx, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}")))
-                        }
-                        .padding(vertical = 6.dp)
-                )
             }
+            Text(
+                "Toca el que esté en rojo para activarlo. En Xiaomi/Redmi activa también el inicio automático →",
+                fontSize = 12.sp, color = Col.texto2,
+                modifier = Modifier.clickable {
+                    abrirAjuste(ctx, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}")))
+                }
+            )
 
-            Bloque("Sonido y voz") {
-                FilaAjuste(Ico.altavoz, Color(0xFFCCFBF1), Col.ajustes, "Sonido de aviso", nombreSonido,
-                    onClick = { elegirSonido.launch(intentElegirSonido(a.sonido, "Sonido de los avisos")) }) {
+            Panel(Modifier.fillMaxWidth(), borde = Col.rosa, relleno = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
+                FilaAjuste("sonido", "Sonido general", nombreSonido, onClick = {
+                    elegirSonido.launch(intentElegirSonido(a.sonido, "Sonido de los avisos"))
+                }) {
                     Box(
                         Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(Col.ajustes)
+                            .size(38.dp)
+                            .border(1.dp, Col.naranja, RectangleShape)
                             .clickable { Sonido.escucharUri(ctx, a.sonido) },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Ico.play, contentDescription = "Escuchar", tint = Color.White, modifier = Modifier.size(14.dp))
+                        Icon(Ico.play, contentDescription = "Escuchar", tint = Col.naranja, modifier = Modifier.size(14.dp))
                     }
                 }
-                FilaAjuste(Ico.mic, Color(0xFFFFE4E6), Color(0xFFC81E4A), "Mensajes de voz", "Suena tu voz si la grabaste") {
-                    Switch(checked = a.voces, onCheckedChange = { Repo.guardarAjustes(ctx, a.copy(voces = it)) }, colors = verdeSwitch)
+                Linea()
+                FilaAjuste("Otra", "Sonar como alarma", "Aunque el móvil esté en silencio") {
+                    Interruptor(a.alarma) { Repo.guardarAjustes(ctx, a.copy(alarma = it)) }
                 }
-                FilaAjuste(Ico.campana, Color(0xFFFFEBDC), Color(0xFFE8650F), "Sonar como alarma", "Suena aunque el móvil esté en silencio") {
-                    Switch(checked = a.alarma, onCheckedChange = { Repo.guardarAjustes(ctx, a.copy(alarma = it)) }, colors = verdeSwitch)
+                Linea()
+                FilaAjuste("voz", "Mensajes de voz", "Suena tu voz si la tiene") {
+                    Interruptor(a.voces) { Repo.guardarAjustes(ctx, a.copy(voces = it)) }
                 }
-                FilaAjuste(Ico.vibrar, Color(0xFFEEE7FF), Color(0xFF6D45E0), "Vibración", null) {
-                    Switch(checked = a.vibracion, onCheckedChange = { Repo.guardarAjustes(ctx, a.copy(vibracion = it)) }, colors = verdeSwitch)
+                Linea()
+                FilaAjuste("hoy", "Vibración", null) {
+                    Interruptor(a.vibracion) { Repo.guardarAjustes(ctx, a.copy(vibracion = it)) }
                 }
             }
 
-            Bloque("Posponer") {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (m in listOf(5, 10, 15, 30)) {
-                        val sel = a.posponerMin == m
-                        Text(
-                            "$m min", fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-                            color = if (sel) Color.White else Col.tinta,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (sel) Col.ajustes else Color(0xFFF1F4F8))
-                                .clickable { Repo.guardarAjustes(ctx, a.copy(posponerMin = m)) }
-                                .padding(vertical = 10.dp)
-                        )
+            Etiqueta("Posponer", Modifier.padding(top = 6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (m in listOf(5, 10, 15, 30)) {
+                    Opcion("$m min", a.posponerMin == m, Col.rosa, Modifier.weight(1f)) {
+                        Repo.guardarAjustes(ctx, a.copy(posponerMin = m))
                     }
                 }
             }
 
-            Bloque("Copia de seguridad") {
-                Text(
-                    "Guarda tus recordatorios en un archivo (por ejemplo en Google Drive) para no perderlos si cambias de móvil.",
-                    fontSize = 13.sp, color = Col.gris
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BotonGrande("Guardar copia", Ico.nube, Color(0xFF2F5BEA), Modifier.weight(1f), fondo = Color(0xFFF1F4F8)) {
-                        exportar.launch("recordatorios-${LocalDate.now()}.json")
-                    }
-                    BotonGrande("Recuperar", Ico.bajar, Col.ajustes, Modifier.weight(1f), fondo = Color(0xFFF1F4F8)) {
-                        importar.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*"))
-                    }
+            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Dibujo("copia", 22.dp)
+                Etiqueta("Copia de seguridad", Modifier.padding(start = 8.dp))
+            }
+            Text(
+                "Guarda tus recordatorios en un archivo (por ejemplo en Google Drive). Las voces grabadas no van en la copia.",
+                fontSize = 12.sp, color = Col.texto2
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BotonNeon("Guardar", Col.cian, Modifier.weight(1f), icono = Ico.nube) {
+                    exportar.launch("recordatorios-${LocalDate.now()}.json")
+                }
+                BotonNeon("Recuperar", Col.cian, Modifier.weight(1f), icono = Ico.bajar) {
+                    importar.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*"))
                 }
             }
 
-            BotonGrande("Probar aviso ahora", Ico.campana, Col.ajustes, Modifier.fillMaxWidth(), colorTexto = Col.ajustes) {
-                Notif.prueba(ctx)
-            }
-            BotonGrande("Probar con el móvil bloqueado", Ico.reloj, Col.ajustes, Modifier.fillMaxWidth(), colorTexto = Col.ajustes) {
+            Etiqueta("Pruebas", Modifier.padding(top = 8.dp))
+            BotonNeon("Probar aviso ahora", Col.rosa, Modifier.fillMaxWidth(), icono = Ico.campana) { Notif.prueba(ctx) }
+            BotonNeon("Probar con el móvil bloqueado", Col.rosa, Modifier.fillMaxWidth(), icono = Ico.reloj) {
                 Alarmas.probar(ctx, 30)
                 Toast.makeText(ctx, "Bloquea el móvil y espera 30 segundos", Toast.LENGTH_LONG).show()
             }
             Text(
                 "Versión ${runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrDefault("?")}",
-                fontSize = 12.sp, color = Color.White.copy(alpha = 0.85f)
+                fontSize = 12.sp, color = Col.texto3
             )
-            Spacer(Modifier.height(40.dp))
+            Spacer(Modifier.height(44.dp))
         }
         BarraNav(Pantalla.AJUSTES, ir, nuevo)
     }
-}
 
-@Composable
-private fun Bloque(titulo: String, contenido: @Composable () -> Unit) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(Color.White)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Text(titulo.uppercase(ES), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Col.ajustes, letterSpacing = 0.4.sp)
-        contenido()
+    renombrando?.let { voz ->
+        var texto by remember(voz.id) { mutableStateOf(voz.nombre) }
+        AlertDialog(
+            onDismissRequest = { renombrando = null },
+            shape = cortado(16.dp),
+            title = { Text("RENOMBRAR VOZ", letterSpacing = 2.sp) },
+            text = { CampoTexto(texto, { texto = it }, Modifier.fillMaxWidth()) },
+            confirmButton = {
+                TextButton(onClick = {
+                    Repo.renombrarVoz(ctx, voz.id, texto)
+                    renombrando = null
+                }) { Text("GUARDAR", color = Col.rosa, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = { TextButton(onClick = { renombrando = null }) { Text("CANCELAR", color = Col.texto2) } }
+        )
+    }
+    borrando?.let { voz ->
+        val usos = Repo.usosDeVoz(voz.ruta)
+        AlertDialog(
+            onDismissRequest = { borrando = null },
+            shape = cortado(16.dp),
+            title = { Text("¿BORRAR VOZ?", letterSpacing = 2.sp) },
+            text = {
+                Text(
+                    "Se borrará «${voz.nombre}»." + if (usos > 0) " La usan $usos recordatorio(s), que pasarán a sonar con el sonido normal." else "",
+                    color = Col.texto
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    Sonido.parar()
+                    Repo.borrarVoz(ctx, voz.id)
+                    borrando = null
+                }) { Text("BORRAR", color = Col.rojo, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = { TextButton(onClick = { borrando = null }) { Text("CANCELAR", color = Col.texto2) } }
+        )
     }
 }
 
 @Composable
-private fun FilaPermiso(nombre: String, ok: Boolean, onActivar: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+private fun Linea() {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(1.dp)
+            .background(Col.borde)
+    )
+}
+
+@Composable
+private fun Semaforo(texto: String, ok: Boolean, modifier: Modifier, onActivar: () -> Unit) {
+    val c = if (ok) Col.verde else Col.rojo
+    Row(
+        modifier
+            .border(1.dp, c, RectangleShape)
+            .clickable(enabled = !ok, onClick = onActivar)
+            .padding(vertical = 9.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Box(
             Modifier
-                .size(22.dp)
-                .clip(CircleShape)
-                .background(if (ok) Col.verde else Col.rojo),
-            contentAlignment = Alignment.Center
-        ) {
-            if (ok) Icon(Ico.check, contentDescription = "Correcto", tint = Color.White, modifier = Modifier.size(13.dp))
-            else Text("!", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
-        }
-        Text(nombre, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Col.tinta, modifier = Modifier.weight(1f))
-        if (!ok) {
-            Text(
-                "Activar", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Col.ajustes)
-                    .clickable(onClick = onActivar)
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-            )
-        }
+                .size(8.dp)
+                .rotate(45f)
+                .background(c)
+        )
+        Text(" " + texto.uppercase(ES), color = c, fontSize = 12.sp, letterSpacing = 1.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
 @Composable
 private fun FilaAjuste(
-    icono: ImageVector, fondo: Color, color: Color, titulo: String, sub: String?,
+    dibujo: String, titulo: String, sub: String?,
     onClick: (() -> Unit)? = null,
     derecha: @Composable () -> Unit
 ) {
-    val base = Modifier
-        .fillMaxWidth()
-        .clip(RoundedCornerShape(12.dp))
+    val base = Modifier.fillMaxWidth()
     Row(
-        if (onClick != null) base.clickable(onClick = onClick) else base,
+        (if (onClick != null) base.clickable(onClick = onClick) else base).padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        CuadroIcono(icono, fondo, color, tam = 38.dp, redondeo = 12.dp)
+        Dibujo(dibujo, 28.dp)
         Column(Modifier.weight(1f)) {
-            Text(titulo, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Col.tinta)
-            if (sub != null) Text(sub, fontSize = 13.sp, color = Col.gris)
+            Text(titulo, fontSize = 15.sp, color = Col.texto)
+            if (sub != null) Text(sub, fontSize = 12.sp, color = Col.texto2, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         derecha()
         Spacer(Modifier.width(2.dp))

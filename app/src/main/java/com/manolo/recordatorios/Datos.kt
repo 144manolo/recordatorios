@@ -33,8 +33,32 @@ data class Recordatorio(
     /** Sonido del móvil elegido (uri). */
     val sonido: String? = null,
     /** Fotos y archivos adjuntos (uris). */
-    val adjuntos: List<String> = emptyList()
+    val adjuntos: List<String> = emptyList(),
+    /** Minutos entre avisos (0 = horas sueltas). Las horas se generan entre desde y hasta. */
+    val intervalo: Int = 0,
+    val desde: String = "09:00",
+    val hasta: String = "21:00",
+    /** Último día en que avisa (aaaa-mm-dd); null = nunca termina. */
+    val fin: String? = null
 )
+
+data class VozGuardada(val id: String, val nombre: String, val ruta: String, val ms: Int)
+
+/** Horas de un intervalo: cada [minutos] desde [desde] hasta [hasta], ambas incluidas. */
+fun horasDeIntervalo(minutos: Int, desde: String, hasta: String): List<String> {
+    if (minutos <= 0) return emptyList()
+    val a = runCatching { LocalTime.parse(desde) }.getOrNull() ?: return emptyList()
+    val b = runCatching { LocalTime.parse(hasta) }.getOrNull() ?: return emptyList()
+    val inicio = a.hour * 60 + a.minute
+    val ultimo = b.hour * 60 + b.minute
+    val res = mutableListOf<String>()
+    var m = inicio
+    while (m <= ultimo && res.size < 96) {
+        res.add(String.format(java.util.Locale.US, "%02d:%02d", m / 60, m % 60))
+        m += minutos
+    }
+    return res
+}
 
 data class Ajustes(
     val posponerMin: Int = 10,
@@ -78,6 +102,11 @@ object Repo {
     var kefirAviso: Boolean = true
         private set
 
+    var usuario: String = ""
+        private set
+    var voces: List<VozGuardada> = emptyList()
+        private set
+
     /** Cambia cada vez que se guarda algo, para refrescar la pantalla. */
     var version by mutableIntStateOf(0)
         private set
@@ -91,6 +120,20 @@ object Repo {
             leer(f.readText())
         } catch (e: Exception) {
             // Archivo dañado: se empieza de cero sin cerrar la app.
+        }
+        // Las voces grabadas antes de la biblioteca pasan a "Mis voces".
+        val rutas = voces.map { it.ruta }.toSet()
+        val nuevas = recordatorios
+            .mapNotNull { r -> r.voz?.takeIf { it !in rutas && File(it).exists() }?.let { r.titulo to it } }
+            .distinctBy { it.second }
+            .map { (nombre, ruta) -> VozGuardada(java.util.UUID.randomUUID().toString(), nombre, ruta, Sonido.duracionMs(ruta)) }
+        if (nuevas.isNotEmpty()) {
+            voces = voces + nuevas
+            try {
+                escribir(ctx)
+            } catch (e: Exception) {
+                // Se guardará la próxima vez.
+            }
         }
     }
 
@@ -121,6 +164,12 @@ object Repo {
         kefir = (0 until kf.length()).map { kf.getString(it) }.toMutableList()
         kefirFoto = texto(o, "kefirFoto")
         kefirAviso = o.optBoolean("kefirAviso", true)
+        usuario = if (o.has("usuario")) o.optString("usuario") else "Manolo"
+        val vs = o.optJSONArray("voces") ?: JSONArray()
+        voces = (0 until vs.length()).map {
+            val x = vs.getJSONObject(it)
+            VozGuardada(x.optString("id"), x.optString("nombre"), x.optString("ruta"), x.optInt("ms"))
+        }
     }
 
     private fun json(): String {
@@ -140,6 +189,17 @@ object Repo {
         o.put("kefir", JSONArray().apply { kefir.forEach { put(it) } })
         o.put("kefirFoto", kefirFoto ?: JSONObject.NULL)
         o.put("kefirAviso", kefirAviso)
+        o.put("usuario", usuario)
+        o.put("voces", JSONArray().apply {
+            voces.forEach { v ->
+                put(JSONObject().apply {
+                    put("id", v.id)
+                    put("nombre", v.nombre)
+                    put("ruta", v.ruta)
+                    put("ms", v.ms)
+                })
+            }
+        })
         return o.toString()
     }
 
@@ -164,6 +224,38 @@ object Repo {
             false
         }
     }
+
+    // ---------- Usuario y voces ----------
+
+    fun ponerUsuario(ctx: Context, nombre: String) {
+        usuario = nombre.take(30)
+        escribir(ctx)
+    }
+
+    fun agregarVoz(ctx: Context, nombre: String, ruta: String): VozGuardada {
+        val v = VozGuardada(java.util.UUID.randomUUID().toString(), nombre.ifBlank { "Mi voz" }.take(40), ruta, Sonido.duracionMs(ruta))
+        voces = voces + v
+        escribir(ctx)
+        return v
+    }
+
+    fun renombrarVoz(ctx: Context, id: String, nombre: String) {
+        voces = voces.map { if (it.id == id) it.copy(nombre = nombre.ifBlank { it.nombre }.take(40)) else it }
+        escribir(ctx)
+    }
+
+    /** Borra la grabación y la quita de los recordatorios que la usaban. */
+    fun borrarVoz(ctx: Context, id: String) {
+        val v = voces.find { it.id == id } ?: return
+        File(v.ruta).delete()
+        voces = voces.filter { it.id != id }
+        recordatorios = recordatorios.map { if (it.voz == v.ruta) it.copy(voz = null) else it }
+        escribir(ctx)
+    }
+
+    fun vozDeRuta(ruta: String?): VozGuardada? = if (ruta == null) null else voces.find { it.ruta == ruta }
+
+    fun usosDeVoz(ruta: String): Int = recordatorios.count { it.voz == ruta }
 
     // ---------- Agua ----------
 
@@ -244,8 +336,6 @@ object Repo {
     fun guardar(ctx: Context, r: Recordatorio) {
         val nuevo = if (r.id == 0) r.copy(id = (recordatorios.maxOfOrNull { it.id } ?: 0) + 1) else r
         val anterior = recordatorios.find { it.id == nuevo.id }
-        val vozVieja = anterior?.voz
-        if (vozVieja != null && vozVieja != nuevo.voz) File(vozVieja).delete()
         recordatorios = if (anterior != null)
             recordatorios.map { if (it.id == nuevo.id) nuevo else it }
         else recordatorios + nuevo
@@ -254,7 +344,6 @@ object Repo {
     }
 
     fun borrar(ctx: Context, id: Int) {
-        recordatorios.find { it.id == id }?.voz?.let { File(it).delete() }
         recordatorios = recordatorios.filter { it.id != id }
         hechos.removeAll { it.startsWith("$id|") }
         Alarmas.cancelar(ctx, id)
@@ -274,7 +363,13 @@ object Repo {
         escribir(ctx)
     }
 
-    fun tocaEnFecha(r: Recordatorio, d: LocalDate): Boolean = when (r.tipo) {
+    fun tocaEnFecha(r: Recordatorio, d: LocalDate): Boolean {
+        val fin = r.fin
+        if (fin != null && r.tipo != Tipo.PUNTUAL && d.toString() > fin) return false
+        return tocaSinFin(r, d)
+    }
+
+    private fun tocaSinFin(r: Recordatorio, d: LocalDate): Boolean = when (r.tipo) {
         Tipo.DIARIO -> d.toString() >= r.creado
         Tipo.FIJO -> d.toString() >= r.creado && (r.dias.isEmpty() || d.dayOfWeek.value in r.dias)
         Tipo.PUNTUAL -> r.fecha == d.toString()
@@ -369,6 +464,10 @@ object Repo {
         put("voz", r.voz ?: JSONObject.NULL)
         put("sonido", r.sonido ?: JSONObject.NULL)
         put("adjuntos", JSONArray().apply { r.adjuntos.forEach { put(it) } })
+        put("intervalo", r.intervalo)
+        put("desde", r.desde)
+        put("hasta", r.hasta)
+        put("fin", r.fin ?: JSONObject.NULL)
     }
 
     private fun texto(o: JSONObject, campo: String): String? =
@@ -396,7 +495,11 @@ object Repo {
             insistir = o.optBoolean("insistir", false),
             voz = texto(o, "voz"),
             sonido = texto(o, "sonido"),
-            adjuntos = (0 until adj.length()).map { adj.getString(it) }
+            adjuntos = (0 until adj.length()).map { adj.getString(it) },
+            intervalo = o.optInt("intervalo", 0),
+            desde = o.optString("desde", "09:00"),
+            hasta = o.optString("hasta", "21:00"),
+            fin = texto(o, "fin")
         )
     }
 }

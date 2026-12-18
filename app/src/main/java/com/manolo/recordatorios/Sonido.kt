@@ -2,6 +2,7 @@ package com.manolo.recordatorios
 
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.media.RingtoneManager
@@ -79,6 +80,22 @@ object Sonido {
             // Ya estaba parado.
         }
         p.release()
+    }
+
+    fun duracionMs(ruta: String): Int {
+        val m = MediaMetadataRetriever()
+        return try {
+            m.setDataSource(ruta)
+            m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toIntOrNull() ?: 0
+        } catch (e: Exception) {
+            0
+        } finally {
+            try {
+                m.release()
+            } catch (e: Exception) {
+                // Nada.
+            }
+        }
     }
 
     fun nombre(ctx: Context, uriTexto: String?): String {

@@ -23,6 +23,15 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
+      - name: Fuente Chakra Petch (licencia OFL)
+        run: |
+          mkdir -p app/src/main/res/font
+          for w in Regular Medium SemiBold Bold; do
+            n=$(echo $w | tr 'A-Z' 'a-z')
+            curl -fsSL -o app/src/main/res/font/chakra_$n.ttf "https://github.com/google/fonts/raw/main/ofl/chakrapetch/ChakraPetch-$w.ttf"
+          done
+          ls -la app/src/main/res/font
+
       - name: Compilar
         run: gradle assembleDebug --no-daemon --stacktrace
 
