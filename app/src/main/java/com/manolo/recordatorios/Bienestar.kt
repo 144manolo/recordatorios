@@ -347,6 +347,7 @@ fun DialogoKefir(onCerrar: () -> Unit) {
     val v = Repo.version
     val ahora = LocalTime.now().withSecond(0).withNano(0)
     var hora by remember { mutableStateOf(ahora) }
+    var diaElegido by remember { mutableStateOf(LocalDate.now()) }
     val historial = remember(v) { Repo.historialKefir().take(5) }
     val ultimo = historial.firstOrNull()
 
@@ -389,7 +390,23 @@ fun DialogoKefir(onCerrar: () -> Unit) {
                         textAlign = TextAlign.Center, fontSize = 14.sp, color = Col.texto
                     )
                 }
-                Etiqueta("¿A qué hora lo has hecho?", color = Col.crema)
+                Etiqueta("¿Qué día lo hiciste?", color = Col.crema)
+                val hoyK = LocalDate.now()
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Opcion("Hoy", diaElegido == hoyK, Col.crema, Modifier.weight(1f)) { diaElegido = hoyK }
+                    Opcion("Ayer", diaElegido == hoyK.minusDays(1), Col.crema, Modifier.weight(1f)) { diaElegido = hoyK.minusDays(1) }
+                    val otro = diaElegido.isBefore(hoyK.minusDays(1))
+                    Opcion(
+                        if (otro) diaElegido.format(DateTimeFormatter.ofPattern("d MMM", ES)) else "Otro día",
+                        otro, Col.crema, Modifier.weight(1.2f)
+                    ) {
+                        elegirFecha(ctx, diaElegido.toString()) { f ->
+                            val d = LocalDate.parse(f)
+                            diaElegido = if (d.isAfter(hoyK)) hoyK else d
+                        }
+                    }
+                }
+                Etiqueta("¿A qué hora?", color = Col.crema)
                 BotonNeon(hora.format(HORA), Col.crema, Modifier.fillMaxWidth(), icono = Ico.reloj) {
                     TimePickerDialog(ctx, android.R.style.Theme_Material_Dialog_Alert, { _, h, m -> hora = LocalTime.of(h, m) }, hora.hour, hora.minute, true).show()
                 }
@@ -419,14 +436,12 @@ fun DialogoKefir(onCerrar: () -> Unit) {
         },
         confirmButton = {
             TextButton(onClick = {
-                // Si la hora elegida es más tarde que ahora, se entiende que fue ayer.
-                val hoy = LocalDate.now()
-                val dia = if (hora.isAfter(LocalTime.now().plusMinutes(5))) hoy.minusDays(1) else hoy
+                val dia = diaElegido
                 val momento = LocalDateTime.of(dia, hora)
                 Repo.apuntarKefir(ctx, momento)
-                val aviso = if (Repo.kefirAviso) " Te aviso " + etiquetaDia(momento.plusHours(24).toLocalDate()).lowercase(ES) +
+                val aviso = if (Repo.kefirAviso && momento.plusHours(24).isAfter(LocalDateTime.now())) " Te aviso " + etiquetaDia(momento.plusHours(24).toLocalDate()).lowercase(ES) +
                     " a las " + hora.format(HORA) + "." else ""
-                Toast.makeText(ctx, "Apuntado: kéfir a las ${hora.format(HORA)}.$aviso", Toast.LENGTH_LONG).show()
+                Toast.makeText(ctx, "Apuntado: kéfir " + etiquetaDia(dia).lowercase(ES) + " a las ${hora.format(HORA)}.$aviso", Toast.LENGTH_LONG).show()
                 onCerrar()
             }) { Text("APUNTAR", fontWeight = FontWeight.Bold, color = Col.crema, letterSpacing = 1.sp) }
         },
