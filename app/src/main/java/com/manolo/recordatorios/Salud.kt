@@ -48,6 +48,7 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 private val DIA_CORTO = DateTimeFormatter.ofPattern("EEE d MMM", ES)
+private val FECHA_CITA = DateTimeFormatter.ofPattern("dd/MM/yy - HH:mm")
 
 /** Mosaico de Salud en Inicio. */
 @Composable
@@ -57,7 +58,7 @@ fun MosaicoSalud(modifier: Modifier, onClick: () -> Unit) {
     val meds = remember(v) { Repo.medicacion().filter { it.activo } }
     val tomasHoy = remember(v) { Repo.ocurrenciasDe(hoy).filter { it.rec.salud == "med" } }
     val hechas = tomasHoy.count { Repo.estaHecho(it.clave) }
-    val cita = remember(v) { Repo.proximaCita() }
+    val citas = remember(v) { Repo.proximasCitas(2) }
     Panel(modifier.fillMaxWidth(), borde = Col.verde, corte = 12.dp, onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Dibujo("salud", 46.dp)
@@ -74,15 +75,21 @@ fun MosaicoSalud(modifier: Modifier, onClick: () -> Unit) {
                         fontSize = 14.sp, color = Col.texto
                     )
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Dibujo("cita", 16.dp)
-                    Text(
-                        " " + (cita?.let { c ->
-                            val m = Repo.momentoCita(c)
-                            (m?.toLocalDate()?.let { etiquetaDia(it) } ?: "") + " " + (c.horas.minOrNull() ?: "") + " · " + c.titulo
-                        } ?: "Sin citas próximas"),
-                        fontSize = 14.sp, color = Col.texto, maxLines = 1, overflow = TextOverflow.Ellipsis
-                    )
+                if (citas.isEmpty()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Dibujo("cita", 16.dp)
+                        Text(" Sin citas próximas", fontSize = 14.sp, color = Col.texto)
+                    }
+                }
+                for (c in citas) {
+                    val m = Repo.momentoCita(c)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Dibujo("cita", 16.dp)
+                        Text(
+                            " " + (m?.format(FECHA_CITA) ?: "") + " · " + c.titulo,
+                            fontSize = 14.sp, color = Col.texto, maxLines = 1, overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }

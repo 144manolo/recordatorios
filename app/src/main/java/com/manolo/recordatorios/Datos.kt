@@ -276,6 +276,11 @@ object Repo {
         return LocalDateTime.of(d, h)
     }
 
+    fun proximasCitas(cuantas: Int): List<Recordatorio> {
+        val ahora = LocalDateTime.now()
+        return citas().filter { it.activo && (momentoCita(it)?.isAfter(ahora) ?: false) }.take(cuantas)
+    }
+
     fun proximaCita(): Recordatorio? {
         val ahora = LocalDateTime.now()
         return citas().firstOrNull { it.activo && (momentoCita(it)?.isAfter(ahora) ?: false) }
